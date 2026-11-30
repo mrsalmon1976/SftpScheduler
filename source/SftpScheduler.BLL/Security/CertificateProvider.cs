@@ -25,7 +25,7 @@ namespace SftpScheduler.BLL.Security
 			{
 				throw new IOException($"File {certificatePath} does not exist");
 			}
-			return new X509Certificate2(
+			return X509CertificateLoader.LoadPkcs12FromFile(
 				certificatePath,
 				certificatePassword,
 				X509KeyStorageFlags.MachineKeySet

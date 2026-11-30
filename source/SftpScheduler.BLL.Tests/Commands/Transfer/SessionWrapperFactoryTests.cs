@@ -76,7 +76,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 
         [TestCase("")]
         [TestCase(null)]
-        public void CreateSession_SftpWithNoKeyFingerPrint_SetsPolicyToGiveUpSecurity(string hostKeyFingerprint)
+        public void CreateSession_SftpWithNoKeyFingerPrint_SetsPolicyToGiveUpSecurity(string? hostKeyFingerprint)
         {
             var hostEntity = new SubstituteBuilder<HostEntity>()
                 .WithRandomProperties()

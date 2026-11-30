@@ -40,7 +40,7 @@ namespace SftpScheduler.BLL.Tests.Validators
         [TestCase(null)]
         [TestCase("")]
         [TestCase("    ")]
-        public void Validate_InvalidNoName_ExceptionThrown(string name)
+        public void Validate_InvalidNoName_ExceptionThrown(string? name)
         {
             JobEntity jobEntity = CreateValidJobEntityBuilder().WithProperty(x => x.Name, name).Build();
             JobValidator jobValidator = CreateJobValidator();
@@ -178,7 +178,7 @@ namespace SftpScheduler.BLL.Tests.Validators
         [TestCase("")]
         [TestCase("  ")]
         [TestCase(null)]
-        public void Validate_DownloadJobAndDeleteRemoteFalseAndNoRemoteArchiveFolderProvided_ExceptionThrown(string remoteArchiveFolder)
+        public void Validate_DownloadJobAndDeleteRemoteFalseAndNoRemoteArchiveFolderProvided_ExceptionThrown(string? remoteArchiveFolder)
         {
             JobEntity jobEntity = CreateValidJobEntityBuilder()
                 .WithProperty(x => x.DeleteAfterDownload, false)
@@ -259,7 +259,7 @@ namespace SftpScheduler.BLL.Tests.Validators
         [TestCase("*.*", "")]
         [TestCase("*.*", null)]
         [TestCase("*.txt", "*.txt")]
-        public void Validate_DownloadWithDuplicateHostAndRemotePathAndFileMask_ExceptionThrown(string existingFileMask, string newFileMask)
+        public void Validate_DownloadWithDuplicateHostAndRemotePathAndFileMask_ExceptionThrown(string? existingFileMask, string? newFileMask)
         {
             // setup
             int hostId = new Random().Next(1, 100);
@@ -297,7 +297,7 @@ namespace SftpScheduler.BLL.Tests.Validators
         [TestCase("*.*", "")]
         [TestCase("*.*", null)]
         [TestCase("*.txt", "*.txt")]
-        public void Validate_UploadWithDuplicateLocalPathAndFileMask_ExceptionThrown(string existingFileMask, string newFileMask)
+        public void Validate_UploadWithDuplicateLocalPathAndFileMask_ExceptionThrown(string? existingFileMask, string? newFileMask)
         {
             // setup
             int hostId = new Random().Next(1, 100);

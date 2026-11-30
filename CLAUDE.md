@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Project Is
 
-SftpScheduler is an ASP.NET Core 6.0 Windows service with a web-based admin UI for scheduling SFTP/FTPS/FTP file transfers. It uses Quartz for job scheduling, WinSCP for protocol handling, SQLite for persistence, and Vue.js + AdminLTE for the frontend.
+SftpScheduler is an ASP.NET Core 10.0 Windows service with a web-based admin UI for scheduling SFTP/FTPS/FTP file transfers. It uses Quartz for job scheduling, WinSCP for protocol handling, SQLite for persistence, and Vue.js + AdminLTE for the frontend.
 
 ## Commands
 
 ### Build
 ```bash
-dotnet build source/SftpScheduler.sln
+dotnet build source/SftpScheduler.slnx
 ```
 
 Release build with deployment package:
@@ -22,7 +22,7 @@ cd deployment
 ### Run Tests
 ```bash
 # All tests
-dotnet test source/SftpScheduler.sln
+dotnet test source/SftpScheduler.slnx
 
 # Single project
 dotnet test source/SftpScheduler.BLL.Tests/SftpScheduler.BLL.Tests.csproj

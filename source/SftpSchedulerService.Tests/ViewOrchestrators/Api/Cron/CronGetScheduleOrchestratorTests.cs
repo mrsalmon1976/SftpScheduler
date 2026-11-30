@@ -18,7 +18,7 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Cron
         [TestCase("")]
         [TestCase("    ")]
         [TestCase(null)]
-        public void Execute_NullOrEmptySchedule_ReturnsInvalid(string schedule)
+        public void Execute_NullOrEmptySchedule_ReturnsInvalid(string? schedule)
         {
             ILogger<CronGetScheduleOrchestrator> logger = Substitute.For<ILogger<CronGetScheduleOrchestrator>>();
 

@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="SftpScheduler.BLL.Tests.Builders/SftpScheduler.BLL.Tests.Builders.csproj" />
+  <Project Path="SftpScheduler.BLL.Tests/SftpScheduler.BLL.Tests.csproj" />
+  <Project Path="SftpScheduler.BLL/SftpScheduler.BLL.csproj" />
+  <Project Path="SftpScheduler.Common.Tests/SftpScheduler.Common.Tests.csproj" />
+  <Project Path="SftpScheduler.Common/SftpScheduler.Common.csproj" />
+  <Project Path="SftpScheduler.Test.Common/SftpScheduler.Test.Common.csproj" />
+  <Project Path="SftpSchedulerService.Tests/SftpSchedulerService.Tests.csproj" />
+  <Project Path="SftpSchedulerService/SftpSchedulerService.csproj" />
+</Solution>

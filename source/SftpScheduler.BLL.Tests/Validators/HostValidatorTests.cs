@@ -25,7 +25,7 @@ namespace SftpScheduler.BLL.Tests.Validators
         [TestCase(null)]
         [TestCase("")]
         [TestCase("    ")]
-        public void Validate_InValidObjectWithNoName_ExceptionThrown(string name)
+        public void Validate_InValidObjectWithNoName_ExceptionThrown(string? name)
         {
             var hostEntity = CreateValidHostBuilder().WithProperty(x => x.Name, name).Build();
             HostValidator hostValidator = new HostValidator();
@@ -37,7 +37,7 @@ namespace SftpScheduler.BLL.Tests.Validators
         [TestCase(null)]
         [TestCase("")]
         [TestCase("    ")]
-        public void Validate_InValidObjectWithNoHost_ExceptionThrown(string host)
+        public void Validate_InValidObjectWithNoHost_ExceptionThrown(string? host)
         {
             var hostEntity = CreateValidHostBuilder().WithProperty(x => x.Host, host).Build();
             HostValidator hostValidator = new HostValidator();

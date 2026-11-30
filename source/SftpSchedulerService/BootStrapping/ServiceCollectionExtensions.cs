@@ -210,7 +210,6 @@ namespace SftpSchedulerService.BootStrapping
             {
                 q.SchedulerId = QuartzConstants.SchedulerName;
                 q.SchedulerName = QuartzConstants.SchedulerName;
-                q.UseMicrosoftDependencyInjectionJobFactory();
                 q.UseDefaultThreadPool(x => x.MaxConcurrency = maxConcurrentJobs);
                 if (isUnitTestContext)
                 {
@@ -224,7 +223,7 @@ namespace SftpSchedulerService.BootStrapping
                         x.UseProperties = true;
                         x.Properties.Add("quartz.jobStore.txIsolationLevelSerializable", "true");
                         x.UseSQLite(appSettings.DbConnectionStringQuartz);
-                        x.UseJsonSerializer();
+                        x.UseNewtonsoftJsonSerializer();
                     });
                 }
             });

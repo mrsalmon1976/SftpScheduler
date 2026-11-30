@@ -14,7 +14,7 @@ namespace SftpScheduler.BLL.Tests.DataAnnotations
     {
         [TestCase("")]
         [TestCase(null)]
-        public void IsValid_NullOrEmpty_ReturnsTrue(string keyFingerPrint)
+        public void IsValid_NullOrEmpty_ReturnsTrue(string? keyFingerPrint)
         {
             HostKeyFingerprintAttribute attribute = new HostKeyFingerprintAttribute();
             bool result = attribute.IsValid(keyFingerPrint);

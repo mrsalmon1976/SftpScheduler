@@ -15,7 +15,7 @@ namespace SftpScheduler.BLL.Tests.DataAnnotations
         [TestCase("")]
         [TestCase("   ")]
         [TestCase(null)]
-        public void IsValid_ScheduleIsNullOrWhitespace_ReturnsFalse(string schedule)
+        public void IsValid_ScheduleIsNullOrWhitespace_ReturnsFalse(string? schedule)
         {
             CronScheduleAttribute cronScheduleAttribute = new CronScheduleAttribute();
             bool result = cronScheduleAttribute.IsValid(schedule);
