@@ -9,6 +9,7 @@ $global:serviceName = "SftpScheduler"
 $global:tempFolder = "$global:scriptRoot\TempUpdate"
 $global:backupFolder = "$global:scriptRoot\Backup"
 $global:tempExtractionFolder = "$global:tempFolder\TempUpdate\Content"
+$global:processExitTimeoutSeconds = 60
 
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor [System.Net.SecurityProtocolType]::Tls13
 
@@ -20,117 +21,99 @@ function BackupCurrent {
 
     LogMessage -msg "Backing up current version to '$destination' (this may take a while)"
 
-    # Patterns to exclude
-    $excludeFiles = @()
-    $excludeFolders = @("Backup", "logs", "TempUpdate")
-
-    # Create destination folder if it doesn't exist
-    if (-not (Test-Path $destination)) {
-        New-Item -ItemType Directory -Path $destination | Out-Null
-    }
-
-    # Copy items recursively, excluding certain files and folders
-    Get-ChildItem -Path $source -Recurse -Force | Where-Object {
-        # Exclude files by extension
-        foreach ($pattern in $excludeFiles) {
-            if ($_.PSIsContainer -eq $false -and $_.Name -like $pattern) {
-                return $false
-            }
-        }
-
-        # Exclude folders by name
-        foreach ($folder in $excludeFolders) {
-            if ($_.PSIsContainer -and $_.Name -eq $folder) {
-                return $false
-            }
-
-            if ($_.FullName -like "*\$folder\*") {
-                return $false
-            }
-        }
-
-        return $true
-    } | ForEach-Object {
-        $targetPath = $_.FullName.Replace($source, $destination)
-        
-        if ($_.PSIsContainer) {
-            if (-not (Test-Path $targetPath)) {
-                New-Item -ItemType Directory -Path $targetPath | Out-Null
-            }
-        } else {
-            Copy-Item -Path $_.FullName -Destination $targetPath
-        }
-    }
+    # Data is intentionally included in the backup as a safety copy of the local DBs/settings, even though
+    # it's excluded from deletion (it's never touched in place). Exclusions are relative to the install folder.
+    CopyFolderContents -source $source -destination $destination -excludeFolders @("Backup", "logs", "TempUpdate")
 
     LogMessage -msg "Current version backed up to '$destination'"
     return $destination
 }
 
-function CopyNewVersion {
+# Copies everything under $source into $destination. $excludeFolders are top-level folder names relative to $source.
+function CopyFolderContents {
+    param ([System.String]$source, [System.String]$destination, [System.String[]]$excludeFolders = @())
 
-    $source = $global:tempExtractionFolder
-    $destination = "$global:scriptRoot"
+    if (-not (Test-Path $destination)) {
+        New-Item -ItemType Directory -Path $destination | Out-Null
+    }
 
-    # Copy items recursively, excluding certain files and folders
-    Get-ChildItem -Path $source -Recurse -Force | ForEach-Object {
-        $targetPath = $_.FullName.Replace($source, $destination)
-        
+    Get-ChildItem -Path $source -Recurse -Force | Where-Object {
+        foreach ($folder in $excludeFolders) {
+            if ($_.FullName -eq "$source\$folder" -or $_.FullName -like "$source\$folder\*") {
+                return $false
+            }
+        }
+        return $true
+    } | ForEach-Object {
+        $targetPath = $destination + $_.FullName.Substring($source.Length)
+
         if ($_.PSIsContainer) {
             if (-not (Test-Path $targetPath)) {
                 New-Item -ItemType Directory -Path $targetPath | Out-Null
             }
         } else {
-            Copy-Item -Path $_.FullName -Destination $targetPath
+            Copy-Item -Path $_.FullName -Destination $targetPath -Force
         }
     }
-
-    LogMessage -msg "Latest version copied into service folder '$destination'"
 }
 
-function DeleteCurrent {
-    param ([System.String]$currentVersion) 
+function CopyNewVersion {
+    CopyFolderContents -source $global:tempExtractionFolder -destination $global:scriptRoot
+    LogMessage -msg "Latest version copied into service folder '$global:scriptRoot'"
+}
 
+# Deletes the installed program files, keeping Data (SQLite DBs, startup settings), logs, backups and this script.
+# Only files are deleted: emptied folders are left behind and reused by the copy that follows.
+function DeleteCurrent {
     $source = $global:scriptRoot
 
-    # Patterns to exclude
     $excludeFiles = @("updates.log", "Update.ps1")
     $excludeFolders = @("Backup", "Data", "logs", "TempUpdate")
 
-    # delete items recursively, excluding certain files and folders
-    Get-ChildItem -Path $source -Recurse -Force | Where-Object {
-        # Exclude files by extension
-        foreach ($pattern in $excludeFiles) {
-            if ($_.PSIsContainer -eq $false -and $_.Name -like $pattern) {
-                return $false
-            }
+    Get-ChildItem -Path $source -Recurse -Force -File | Where-Object {
+        if ($excludeFiles -contains $_.Name -and $_.DirectoryName -eq $source) {
+            return $false
         }
-
-        # Exclude folders by name
         foreach ($folder in $excludeFolders) {
-            if ($_.PSIsContainer -and $_.Name -eq $folder) {
-                return $false
-            }
-
-            if ($_.FullName -like "*\$folder\*") {
+            if ($_.FullName -like "$source\$folder\*") {
                 return $false
             }
         }
-
         return $true
     } | ForEach-Object {
-        $targetPath = $_.FullName.Replace($source, $destination)
-        
-        if ($_.PSIsContainer) {
-            if (-not (Test-Path $targetPath)) {
-                New-Item -ItemType Directory -Path $targetPath | Out-Null
-            }
-        } 
-        else {
-            Remove-Item -Path $_.FullName -Force
-        }
+        RemoveFileWithRetry -path $_.FullName
     }
 
     LogMessage -msg "Deleted current version"
+}
+
+# A file can stay locked for a moment after its process exits (e.g. an antivirus scan), so retry briefly before giving up.
+function RemoveFileWithRetry {
+    param ([System.String]$path)
+
+    $attempts = 5
+    for ($i = 1; $i -le $attempts; $i++) {
+        try {
+            Remove-Item -Path $path -Force
+            return
+        }
+        catch {
+            if ($i -eq $attempts) {
+                throw
+            }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
+
+# Puts the backed-up version back after a failed update. Data was never touched, so it is not restored.
+function RestoreBackup {
+    param ([System.String]$backupPath)
+
+    LogMessage -msg "Restoring previous version from '$backupPath'" -level "WARN"
+    DeleteCurrent
+    CopyFolderContents -source $backupPath -destination $global:scriptRoot -excludeFolders @("Data")
+    LogMessage -msg "Previous version restored" -level "WARN"
 }
 
 function ExitWithError {
@@ -292,15 +275,21 @@ function StopService {
     if ($service) {
         if ($service.Status -ne 'Stopped') {
             LogMessage -msg "Stopping service '$global:serviceName'"
+
+            # Windows reports the service as stopped before its process has exited and released its files,
+            # so note the process id now and wait for that process to go away before touching any files.
+            $processId = (Get-CimInstance -ClassName Win32_Service -Filter "Name='$global:serviceName'").ProcessId
             try {
                 Stop-Service -Name $global:serviceName -Force
                 LogMessage -msg "Stopped service '$global:serviceName'"
             }
-            catch 
+            catch
             {
                 $ex = $_.Exception
                 throw "Failed to stop service: $($ex.Message) - make sure you are running in Administrator mode"
             }
+
+            WaitForProcessExit -processId $processId
         } 
         else 
         {
@@ -312,6 +301,27 @@ function StopService {
     }    
 }
 
+function WaitForProcessExit {
+    param ([int]$processId)
+
+    if (-not $processId) {
+        return
+    }
+
+    $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
+    if (-not $process) {
+        return
+    }
+
+    LogMessage -msg "Waiting for the service process ($processId) to exit"
+    if (-not $process.WaitForExit($global:processExitTimeoutSeconds * 1000)) {
+        LogMessage -msg "Service process ($processId) did not exit within $global:processExitTimeoutSeconds seconds - ending it" -level "WARN"
+        Stop-Process -Id $processId -Force
+        $process.WaitForExit(10000) | Out-Null
+    }
+    LogMessage -msg "Service process ($processId) has exited"
+}
+
 function IsRunningAsAdministrator {
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
@@ -319,6 +329,10 @@ function IsRunningAsAdministrator {
 }
 
 function Run {
+    # Set once the installed files start changing, so a failure after that point restores the backup.
+    $backupPath = $null
+    $filesChanged = $false
+
     try {
         if (-not (IsRunningAsAdministrator)) {
             throw "This script must be run in Administrator mode (right-click PowerShell and choose 'Run as administrator')."
@@ -349,31 +363,47 @@ function Run {
         # unzip latest version
         ExtractRelease -zipPath $zipPath
 
-        # back up current service files into zip
-        BackupCurrent -currentVersion $versionInstalled
-        
-        # top the service - don't uninstall it as we don't want to lose credentials
+        # back up current service files
+        $backupPath = BackupCurrent -currentVersion $versionInstalled
+
+        # stop the service - don't uninstall it as we don't want to lose credentials
         StopService
 
         # delete current service files
+        $filesChanged = $true
         DeleteCurrent
 
         # copy new service files into folder
         CopyNewVersion
-
-        # install the service if it is not installed
-        StartService
 
         # clean up temporary folder - delete everything in it and remove the folder
         RemoveTempFolder
 
         # remove legacy folders if they are still hanging around
         RemoveLegacyFolder -folder "Updater"
+
+        # install the service if it is not installed, and start it
+        StartService
     }
     catch {
         $ex = $_.Exception
+        LogMessage -msg "An error occurred: $($ex.Message)" -level "ERROR"
 
-        ExitWithError("An error occurred: $($ex.Message)")
+        # Don't leave a half-updated install with the service down: put the previous version back and restart it.
+        if ($filesChanged -and $backupPath) {
+            try {
+                # the new version may have started before failing - make sure nothing holds the files
+                StopService
+                RestoreBackup -backupPath $backupPath
+                StartService
+                ExitWithError("Update failed - the previous version has been restored and restarted")
+            }
+            catch {
+                ExitWithError("Update failed and the previous version could not be restored automatically: $($_.Exception.Message). Copy the files from '$backupPath' back into '$global:scriptRoot' (except Data) and start the '$global:serviceName' service.")
+            }
+        }
+
+        ExitWithError("Update failed")
     }
 
 }
