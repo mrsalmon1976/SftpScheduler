@@ -94,8 +94,9 @@ namespace SftpScheduler.BLL.Repositories
 	                AND jfl.StartDate <= @EndDate
                 )
                 ORDER BY j.Name ASC";
-            const string DateFormat = "yyyy-MM-dd HH:mm:ss";
-            return await dbContext.QueryAsync<JobEntity>(sql, new { StartDate = startDate.ToString(DateFormat), EndDate = endDate.ToString(DateFormat) });
+            // pass the dates as DateTime parameters so the provider formats them exactly as it does when JobFileLog rows are
+            // written (full precision text) - formatting to whole seconds broke comparisons at the range boundaries
+            return await dbContext.QueryAsync<JobEntity>(sql, new { StartDate = startDate, EndDate = endDate });
 
         }
 

@@ -14,6 +14,31 @@ namespace SftpScheduler.BLL.Repositories
             return await dbContext.QueryAsync<JobFileLogEntity>(sql, new { JobId = jobId, MaxLogId = maxLogId, Limit = maxRowCount});
         }
 
+        /// <summary>
+        /// Returns the most recently logged file entry (highest Id) for each of the supplied jobs. Jobs that have never transferred a
+        /// file are not included. Id is used rather than StartDate because rows are logged as each file completes, and StartDate is
+        /// server local time which can go backwards (e.g. at the end of daylight saving).
+        /// </summary>
+        public virtual async Task<IEnumerable<JobFileLogEntity>> GetLatestByJobIdsAsync(IDbContext dbContext, IEnumerable<int> jobIds)
+        {
+            int[] ids = jobIds.Distinct().ToArray();
+            if (ids.Length == 0)
+            {
+                return Enumerable.Empty<JobFileLogEntity>();
+            }
+
+            // a correlated MAX(Id) per job lets SQLite seek straight to each job's newest row using IX_JobFileLog_JobId
+            // (which implicitly includes the rowid), rather than reading every log row for the jobs
+            const string sql = @"SELECT jfl.Id, jfl.JobId, jfl.FileName, jfl.FileLength, jfl.StartDate, jfl.EndDate
+                FROM JobFileLog jfl
+                WHERE jfl.Id IN (
+                    SELECT (SELECT MAX(x.Id) FROM JobFileLog x WHERE x.JobId = j.Id)
+                    FROM Job j
+                    WHERE j.Id IN @JobIds
+                )";
+            return await dbContext.QueryAsync<JobFileLogEntity>(sql, new { JobIds = ids });
+        }
+
 
     }
 }

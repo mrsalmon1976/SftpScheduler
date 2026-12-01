@@ -22,11 +22,22 @@ namespace SftpScheduler.Test.Common
 
         public SubstituteBuilder<T> WithProperty<TValue>(Expression<Func<T, TValue>> memberLamda, TValue value)
         {
-            var memberSelectorExpression = memberLamda.Body as MemberExpression;
-            if (memberSelectorExpression != null)
+            // When TValue differs from the property type (e.g. passing a DateTime? for a DateTime property), the compiler
+            // wraps the member access in a Convert expression - unwrap it so the property is still found
+            Expression body = memberLamda.Body;
+            while (body is UnaryExpression unary && (unary.NodeType == ExpressionType.Convert || unary.NodeType == ExpressionType.ConvertChecked))
             {
-                var property = memberSelectorExpression.Member as PropertyInfo;
-                if (property != null)
+                body = unary.Operand;
+            }
+
+            var memberSelectorExpression = body as MemberExpression;
+            if (memberSelectorExpression == null || memberSelectorExpression.Member is not PropertyInfo)
+            {
+                throw new ArgumentException($"Expression '{memberLamda}' does not refer to a property", nameof(memberLamda));
+            }
+
+            {
+                var property = (PropertyInfo)memberSelectorExpression.Member;
                 {
                     if (!property.CanWrite)
                     {

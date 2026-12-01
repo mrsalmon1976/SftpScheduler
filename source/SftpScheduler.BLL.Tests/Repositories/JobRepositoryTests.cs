@@ -371,24 +371,28 @@ namespace SftpScheduler.BLL.Tests.Repositories
                 {
                     HostEntity hostEntity = dbIntegrationTestHelper.CreateHostEntity(dbContext);
 
-                    JobEntity jobEntity1 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
-                    JobEntity jobEntity2 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobInRangeAtStart = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobInRangeAtEnd = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobOutOfRangeOnly = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobNoTransfers = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
 
                     DateTime startDate = DateTime.Now.AddDays(-3);
                     DateTime endDate = DateTime.Now.AddDays(-1);
 
-                    JobFileLogEntity jobFileLogEntityInRange1 = dbIntegrationTestHelper.CreateJobFileLogEntity(dbContext, jobEntity1.Id, startDate.AddMilliseconds(1));
-                    JobFileLogEntity jobFileLogEntityInRange2 = dbIntegrationTestHelper.CreateJobFileLogEntity(dbContext, jobEntity2.Id, endDate.AddMilliseconds(-1));
+                    // transfers just inside the range boundaries
+                    dbIntegrationTestHelper.CreateJobFileLogEntity(dbContext, jobInRangeAtStart.Id, startDate.AddMilliseconds(1));
+                    dbIntegrationTestHelper.CreateJobFileLogEntity(dbContext, jobInRangeAtEnd.Id, endDate.AddMilliseconds(-1));
 
-                    JobFileLogEntity jobFileLogEntityOutOfRange1 = dbIntegrationTestHelper.CreateJobFileLogEntity(dbContext, jobEntity1.Id, startDate.AddMilliseconds(-1));
-                    JobFileLogEntity jobFileLogEntityOutOfRange2 = dbIntegrationTestHelper.CreateJobFileLogEntity(dbContext, jobEntity2.Id, endDate.AddMilliseconds(1));
+                    // transfers just outside the range boundaries
+                    dbIntegrationTestHelper.CreateJobFileLogEntity(dbContext, jobOutOfRangeOnly.Id, startDate.AddMilliseconds(-1));
+                    dbIntegrationTestHelper.CreateJobFileLogEntity(dbContext, jobOutOfRangeOnly.Id, endDate.AddMilliseconds(1));
 
                     JobRepository jobRepo = new JobRepository();
                     JobEntity[] result = jobRepo.GetAllWithoutTransfersBetweenAsync(dbContext, startDate, endDate).Result.ToArray();
 
                     Assert.That(result.Length, Is.EqualTo(2));
-                    Assert.That(result.FirstOrDefault(x => x.Id == jobFileLogEntityInRange1.Id), Is.Not.Null);
-                    Assert.That(result.FirstOrDefault(x => x.Id == jobFileLogEntityInRange2.Id), Is.Not.Null);
+                    Assert.That(result.FirstOrDefault(x => x.Id == jobOutOfRangeOnly.Id), Is.Not.Null);
+                    Assert.That(result.FirstOrDefault(x => x.Id == jobNoTransfers.Id), Is.Not.Null);
                 }
             }
         }

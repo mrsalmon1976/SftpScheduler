@@ -155,6 +155,8 @@ CREATE TABLE IF NOT EXISTS JobFileLog (
 	FOREIGN KEY(JobId) REFERENCES Job(Id)
 );
 CREATE INDEX IF NOT EXISTS IX_JobFileLog_JobId ON JobFileLog (JobId);
+-- supports finding transfers within a date range (Jobs without transfers report)
+CREATE INDEX IF NOT EXISTS IX_JobFileLog_StartDate ON JobFileLog (StartDate);
 
 
 

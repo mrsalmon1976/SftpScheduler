@@ -112,6 +112,116 @@ namespace SftpScheduler.BLL.Tests.Repositories
 
         #endregion
 
+        #region GetLatestByJobIdsAsync Tests
+
+        [Test]
+        public void GetLatestByJobIdsAsync_NoJobIds_DoesNotQuery()
+        {
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            JobFileLogRepository jobLogRepo = new JobFileLogRepository();
+            IEnumerable<JobFileLogEntity> result = jobLogRepo.GetLatestByJobIdsAsync(dbContext, Enumerable.Empty<int>()).Result;
+
+            Assert.That(result, Is.Empty);
+            dbContext.DidNotReceive().QueryAsync<JobFileLogEntity>(Arg.Any<string>(), Arg.Any<object>());
+        }
+
+        [Test]
+        public void GetLatestByJobIdsAsync_Integration_ReturnsLatestPerJob()
+        {
+            using (DbIntegrationTestHelper dbIntegrationTestHelper = new DbIntegrationTestHelper())
+            {
+                dbIntegrationTestHelper.CreateDatabase();
+
+                using (IDbContext dbContext = dbIntegrationTestHelper.DbContextFactory.GetDefaultDbContext())
+                {
+                    HostEntity hostEntity = dbIntegrationTestHelper.CreateHostEntity(dbContext);
+
+                    JobEntity job1 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity job2 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobNoLogs = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobNotRequested = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+
+                    DateTime now = DateTime.Now;
+                    // logs for the jobs are interleaved, as they would be when jobs run alongside each other
+                    InsertJobFileLog(dbContext, job2.Id, "job2-older.txt", now.AddDays(-10));
+                    InsertJobFileLog(dbContext, job1.Id, "job1-older.txt", now.AddDays(-5));
+                    JobFileLogEntity job2Latest = InsertJobFileLog(dbContext, job2.Id, "job2-latest.txt", now.AddDays(-2));
+                    JobFileLogEntity job1Latest = InsertJobFileLog(dbContext, job1.Id, "job1-latest.txt", now.AddDays(-1));
+                    InsertJobFileLog(dbContext, jobNotRequested.Id, "not-requested.txt", now);
+
+                    JobFileLogRepository jobLogRepo = new JobFileLogRepository();
+                    JobFileLogEntity[] result = jobLogRepo.GetLatestByJobIdsAsync(dbContext, new[] { job1.Id, job2.Id, jobNoLogs.Id }).Result.ToArray();
+
+                    Assert.That(result.Length, Is.EqualTo(2));
+                    Assert.That(result.Single(x => x.JobId == job1.Id).Id, Is.EqualTo(job1Latest.Id));
+                    Assert.That(result.Single(x => x.JobId == job1.Id).FileName, Is.EqualTo(job1Latest.FileName));
+                    Assert.That(result.Single(x => x.JobId == job2.Id).Id, Is.EqualTo(job2Latest.Id));
+                }
+            }
+        }
+
+        [Test]
+        public void GetLatestByJobIdsAsync_Integration_MostRecentlyLoggedWinsWhenStartDateGoesBackwards()
+        {
+            // StartDate is server local time, so it can go backwards (e.g. clocks going back at the end of daylight
+            // saving) - the most recently logged row must still be treated as the latest transfer
+            using (DbIntegrationTestHelper dbIntegrationTestHelper = new DbIntegrationTestHelper())
+            {
+                dbIntegrationTestHelper.CreateDatabase();
+
+                using (IDbContext dbContext = dbIntegrationTestHelper.DbContextFactory.GetDefaultDbContext())
+                {
+                    HostEntity hostEntity = dbIntegrationTestHelper.CreateHostEntity(dbContext);
+                    JobEntity job = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+
+                    DateTime beforeClockChange = new DateTime(2025, 10, 26, 2, 50, 0);
+                    InsertJobFileLog(dbContext, job.Id, "before-clock-change.txt", beforeClockChange);
+                    JobFileLogEntity afterClockChange = InsertJobFileLog(dbContext, job.Id, "after-clock-change.txt", beforeClockChange.AddMinutes(-50));
+
+                    JobFileLogRepository jobLogRepo = new JobFileLogRepository();
+                    JobFileLogEntity[] result = jobLogRepo.GetLatestByJobIdsAsync(dbContext, new[] { job.Id }).Result.ToArray();
+
+                    Assert.That(result.Length, Is.EqualTo(1));
+                    Assert.That(result[0].Id, Is.EqualTo(afterClockChange.Id));
+                    Assert.That(result[0].FileName, Is.EqualTo("after-clock-change.txt"));
+                }
+            }
+        }
+
+        [Test]
+        public void GetLatestByJobIdsAsync_Integration_DuplicateJobIds_ReturnsOneRowPerJob()
+        {
+            using (DbIntegrationTestHelper dbIntegrationTestHelper = new DbIntegrationTestHelper())
+            {
+                dbIntegrationTestHelper.CreateDatabase();
+
+                using (IDbContext dbContext = dbIntegrationTestHelper.DbContextFactory.GetDefaultDbContext())
+                {
+                    HostEntity hostEntity = dbIntegrationTestHelper.CreateHostEntity(dbContext);
+                    JobEntity job = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    InsertJobFileLog(dbContext, job.Id, "a.txt", DateTime.Now.AddHours(-1));
+                    JobFileLogEntity latest = InsertJobFileLog(dbContext, job.Id, "b.txt", DateTime.Now);
+
+                    JobFileLogRepository jobLogRepo = new JobFileLogRepository();
+                    JobFileLogEntity[] result = jobLogRepo.GetLatestByJobIdsAsync(dbContext, new[] { job.Id, job.Id }).Result.ToArray();
+
+                    Assert.That(result.Length, Is.EqualTo(1));
+                    Assert.That(result[0].Id, Is.EqualTo(latest.Id));
+                }
+            }
+        }
+
+        #endregion
+
+        private static JobFileLogEntity InsertJobFileLog(IDbContext dbContext, int jobId, string fileName, DateTime startDate)
+        {
+            JobFileLogEntity jobFileLog = new JobFileLogEntity { JobId = jobId, FileName = fileName, FileLength = 100, StartDate = startDate, EndDate = startDate.AddSeconds(1) };
+            dbContext.ExecuteNonQueryAsync(@"INSERT INTO JobFileLog (JobId, FileName, FileLength, StartDate, EndDate) VALUES (@JobId, @FileName, @FileLength, @StartDate, @EndDate)", jobFileLog).GetAwaiter().GetResult();
+            jobFileLog.Id = dbContext.ExecuteScalarAsync<int>("select last_insert_rowid()").GetAwaiter().GetResult();
+            return jobFileLog;
+        }
+
         private List<JobFileLogEntity> CreateJobFileLogs(DbIntegrationTestHelper dbIntegrationTestHelper, IDbContext dbContext, int jobId, int count)
         {
             List<JobFileLogEntity> jobLogs = new List<JobFileLogEntity>();

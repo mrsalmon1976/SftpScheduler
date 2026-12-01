@@ -10,6 +10,9 @@
         }
     },
     methods: {
+        formatDateTime(dt) {
+            return UiHelpers.formatDateTime(dt);
+        },
 
         initialiseDataRangePicker() {
             var that = this;

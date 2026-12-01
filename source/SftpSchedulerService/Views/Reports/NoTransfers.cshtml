@@ -25,6 +25,8 @@
                     <tr>
                         <th width="18">Type</th>
                         <th>Name</th>
+                        <th>Last file transferred</th>
+                        <th width="160">Last transfer date</th>
                         <th width="40">Status</th>
                         <th width="40">Enabled</th>
                     </tr>
@@ -36,6 +38,14 @@
                             <i v-if="job.type == JOBTYPE_UPLOAD" class="fa fa-upload" title="Upload"></i>
                         </td>
                         <td><a :href="'/jobs/' + job.hashId">{{ job.name }}</a></td>
+                        <td class="text-sm">
+                            <span v-if="job.lastFileName">{{ job.lastFileName }}</span>
+                            <span v-else class="text-muted">Never</span>
+                        </td>
+                        <td class="nowrap text-sm">
+                            <span v-if="job.lastTransferDate">{{ formatDateTime(job.lastTransferDate) }}</span>
+                            <span v-else class="text-muted">Never</span>
+                        </td>
                         <td align="center">
                             <i v-if="job.isFailing" class="fa fa-circle-xmark" title="Last execution failed" style="color: red;"></i>
                             <i v-if="!job.isFailing" class="fa fa-circle-check" title="Last execution succeeded" style="color: green;"></i>
