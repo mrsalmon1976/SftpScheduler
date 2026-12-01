@@ -13,5 +13,11 @@ namespace SftpSchedulerService.Controllers
             return this.View();
         }
 
+        [HttpGet("reports/failingjobs")]
+        public ViewResult FailingJobs()
+        {
+            return this.View();
+        }
+
     }
 }

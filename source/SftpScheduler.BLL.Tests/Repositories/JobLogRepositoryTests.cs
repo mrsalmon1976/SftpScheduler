@@ -112,6 +112,59 @@ namespace SftpScheduler.BLL.Tests.Repositories
 
         #endregion
 
+        #region GetLatestCompletedByJobIdsAsync Tests
+
+        [Test]
+        public void GetLatestCompletedByJobIdsAsync_NoJobIds_DoesNotQuery()
+        {
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            JobLogRepository jobLogRepo = new JobLogRepository();
+            IEnumerable<JobLogEntity> result = jobLogRepo.GetLatestCompletedByJobIdsAsync(dbContext, Enumerable.Empty<int>()).Result;
+
+            Assert.That(result, Is.Empty);
+            dbContext.DidNotReceive().QueryAsync<JobLogEntity>(Arg.Any<string>(), Arg.Any<object>());
+        }
+
+        [Test]
+        public void GetLatestCompletedByJobIdsAsync_Integration_ReturnsLatestCompletedPerJob()
+        {
+            using (DbIntegrationTestHelper dbIntegrationTestHelper = new DbIntegrationTestHelper())
+            {
+                dbIntegrationTestHelper.CreateDatabase();
+
+                using (IDbContext dbContext = dbIntegrationTestHelper.DbContextFactory.GetDefaultDbContext())
+                {
+                    HostEntity hostEntity = dbIntegrationTestHelper.CreateHostEntity(dbContext);
+
+                    JobEntity job1 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity job2 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobOnlyInProgress = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobNotRequested = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+
+                    // logs for the jobs are interleaved, as they would be when jobs run alongside each other
+                    dbIntegrationTestHelper.CreateJobLogEntity(dbContext, job1.Id, JobStatus.Success);
+                    dbIntegrationTestHelper.CreateJobLogEntity(dbContext, job2.Id, JobStatus.Failed);
+                    JobLogEntity job1Latest = dbIntegrationTestHelper.CreateJobLogEntity(dbContext, job1.Id, JobStatus.Failed);
+                    JobLogEntity job2Latest = dbIntegrationTestHelper.CreateJobLogEntity(dbContext, job2.Id, JobStatus.Success);
+                    // a currently running execution is not the job's last status
+                    dbIntegrationTestHelper.CreateJobLogEntity(dbContext, job1.Id, JobStatus.InProgress);
+                    dbIntegrationTestHelper.CreateJobLogEntity(dbContext, jobOnlyInProgress.Id, JobStatus.InProgress);
+                    dbIntegrationTestHelper.CreateJobLogEntity(dbContext, jobNotRequested.Id, JobStatus.Failed);
+
+                    JobLogRepository jobLogRepo = new JobLogRepository();
+                    JobLogEntity[] result = jobLogRepo.GetLatestCompletedByJobIdsAsync(dbContext, new[] { job1.Id, job2.Id, jobOnlyInProgress.Id, job1.Id }).Result.ToArray();
+
+                    Assert.That(result.Length, Is.EqualTo(2));
+                    Assert.That(result.Single(x => x.JobId == job1.Id).Id, Is.EqualTo(job1Latest.Id));
+                    Assert.That(result.Single(x => x.JobId == job1.Id).Status, Is.EqualTo(JobStatus.Failed));
+                    Assert.That(result.Single(x => x.JobId == job2.Id).Id, Is.EqualTo(job2Latest.Id));
+                }
+            }
+        }
+
+        #endregion
+
         private List<JobLogEntity> CreateJobLogs(DbIntegrationTestHelper dbIntegrationTestHelper, IDbContext dbContext, int jobId, int count)
         {
             List<JobLogEntity> jobLogs = new List<JobLogEntity>();

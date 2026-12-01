@@ -14,6 +14,29 @@ namespace SftpScheduler.BLL.Repositories
             return await dbContext.QueryAsync<JobLogEntity>(sql, new { JobId = jobId, MaxLogId = maxLogId, Limit = maxRowCount});
         }
 
+        /// <summary>
+        /// Returns the most recent completed (i.e. not in progress) log for each of the supplied jobs. Jobs without a
+        /// completed log are not included in the result.
+        /// </summary>
+        public virtual async Task<IEnumerable<JobLogEntity>> GetLatestCompletedByJobIdsAsync(IDbContext dbContext, IEnumerable<int> jobIds)
+        {
+            int[] ids = jobIds.Distinct().ToArray();
+            if (ids.Length == 0)
+            {
+                return Enumerable.Empty<JobLogEntity>();
+            }
+
+            // a correlated MAX(Id) per job uses IX_JobLog_JobId rather than reading every log row for the jobs; this
+            // matches how JobRepository.GetAllFailingAsync determines a job's last status
+            const string sql = @"SELECT jl.*
+                FROM JobLog jl
+                WHERE jl.Id IN (
+                    SELECT (SELECT MAX(x.Id) FROM JobLog x WHERE x.JobId = j.Id AND x.Status <> @StatusInProgress)
+                    FROM Job j
+                    WHERE j.Id IN @JobIds
+                )";
+            return await dbContext.QueryAsync<JobLogEntity>(sql, new { JobIds = ids, StatusInProgress = JobStatus.InProgress });
+        }
 
     }
 }

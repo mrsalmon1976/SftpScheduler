@@ -118,5 +118,11 @@
     "inputFiles": [
       "wwwroot/js/pages/reports/notransfers.js"
     ]
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/reports/failingjobs.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/reports/failingjobs.js"
+    ]
   }
 ]

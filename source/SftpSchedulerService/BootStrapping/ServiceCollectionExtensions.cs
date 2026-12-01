@@ -174,6 +174,7 @@ namespace SftpSchedulerService.BootStrapping
             services.AddScoped<ILoginPostOrchestrator, LoginPostOrchestrator>();
 
             services.AddScoped<IReportJobsWithNoTransfersOrchestrator, ReportJobsWithNoTransfersOrchestrator>();
+            services.AddScoped<IReportFailingJobsOrchestrator, ReportFailingJobsOrchestrator>();
 
             services.AddScoped<IUpdateCheckOrchestrator, UpdateCheckOrchestrator>();
             services.AddScoped<IUpdateInstallOrchestrator, UpdateInstallOrchestrator>();

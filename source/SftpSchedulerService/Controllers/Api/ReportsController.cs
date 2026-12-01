@@ -10,11 +10,22 @@ namespace SftpSchedulerService.Controllers.Api
     public class ReportsController : ControllerBase
     {
         private readonly IReportJobsWithNoTransfersOrchestrator _reportJobsWithNoTransferOrchestrator;
+        private readonly IReportFailingJobsOrchestrator _reportFailingJobsOrchestrator;
 
         public ReportsController(IReportJobsWithNoTransfersOrchestrator reportJobsWithNoTransferOrchestrator
+            , IReportFailingJobsOrchestrator reportFailingJobsOrchestrator
             )
         {
             _reportJobsWithNoTransferOrchestrator = reportJobsWithNoTransferOrchestrator;
+            _reportFailingJobsOrchestrator = reportFailingJobsOrchestrator;
+        }
+
+        //// GET: api/reports/failingjobs
+        [HttpGet()]
+        [Route("failingjobs")]
+        public async Task<IActionResult> GetFailingJobs()
+        {
+            return await _reportFailingJobsOrchestrator.Execute();
         }
 
         //// GET: api/reports/notransfers
