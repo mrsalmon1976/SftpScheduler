@@ -209,6 +209,53 @@ namespace SftpScheduler.BLL.Tests.Validators
             Assert.That(validationResult.IsValid, Is.True);
         }
 
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("*.filepart *.tmp")]
+        [TestCase("*.filepart,*.tmp;~$*.docx  file?.part")]
+        public void Validate_ValidIgnoreFileMasks_ValidatesCorrectly(string? ignoreFileMasks)
+        {
+            foreach (JobType jobType in new[] { JobType.Download, JobType.Upload })
+            {
+                JobEntity jobEntity = CreateValidJobEntityBuilder()
+                    .WithProperty(x => x.Type, jobType)
+                    .WithProperty(x => x.DeleteAfterDownload, true)
+                    .WithProperty(x => x.IgnoreFileMasks, ignoreFileMasks)
+                    .Build();
+
+                JobValidator jobValidator = CreateJobValidator();
+                var validationResult = jobValidator.Validate(Substitute.For<IDbContext>(), jobEntity);
+
+                Assert.That(validationResult.IsValid, Is.True);
+            }
+        }
+
+        [TestCase("*.tmp /folder/*.txt")]
+        [TestCase("C:\\*.tmp")]
+        [TestCase("*.tmp,a<b")]
+        [TestCase("a>b;*.tmp")]
+        [TestCase("a|b")]
+        [TestCase("\"*.tmp\"")]
+        public void Validate_InvalidIgnoreFileMasks_ValidationFails(string ignoreFileMasks)
+        {
+            foreach (JobType jobType in new[] { JobType.Download, JobType.Upload })
+            {
+                JobEntity jobEntity = CreateValidJobEntityBuilder()
+                    .WithProperty(x => x.Type, jobType)
+                    .WithProperty(x => x.DeleteAfterDownload, true)
+                    .WithProperty(x => x.IgnoreFileMasks, ignoreFileMasks)
+                    .Build();
+
+                JobValidator jobValidator = CreateJobValidator();
+                var validationResult = jobValidator.Validate(Substitute.For<IDbContext>(), jobEntity);
+
+                Assert.That(validationResult.IsValid, Is.False);
+                Assert.That(validationResult.ErrorMessages.Count, Is.EqualTo(1));
+                Assert.That(validationResult.ErrorMessages[0], Does.StartWith("Ignore file masks contain invalid characters"));
+            }
+        }
+
         [Test]
         public void Validate_LocalCopyPathsExist_ValidatesCorrectly()
         {

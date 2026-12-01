@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using SftpScheduler.BLL.Commands.Job;
 using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Models;
+using SftpScheduler.BLL.Utility;
 using SftpScheduler.Common;
 using SftpScheduler.Common.IO;
 using System;
@@ -19,7 +20,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
 
         void UploadFiles(ISessionWrapper sessionWrapper, IDbContext dbContext, UploadOptions options);
 
-        IEnumerable<string> UploadFilesAvailable(string localPath);
+        IEnumerable<string> UploadFilesAvailable(string localPath, IEnumerable<string> ignoreFileMasks);
     }
 
     public class FileTransferService : IFileTransferService
@@ -62,6 +63,15 @@ namespace SftpScheduler.BLL.Commands.Transfer
             foreach (var remoteFile in filesToDownload)
             {
                 string fileName = remoteFile.Name;
+
+                // skip any files that match one of the ignore masks (e.g. partially uploaded files)
+                string? ignoreMask = IgnoreFileMaskUtils.FindMatchingMask(fileName, options.IgnoreFileMasks);
+                if (ignoreMask != null)
+                {
+                    _logger.LogInformation("Remote file {remoteFileName} ignored for download job {jobId}: matches ignore file mask {ignoreMask}", remoteFile.FullName, options.JobId, ignoreMask);
+                    continue;
+                }
+
                 string localFilePath = Path.Combine(options.LocalPath, fileName);
                 DateTime startDate = _dateTimeProvider.Now;
 
@@ -102,7 +112,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
 			}
 		}
 
-        public IEnumerable<string> UploadFilesAvailable(string localPath)
+        public IEnumerable<string> UploadFilesAvailable(string localPath, IEnumerable<string> ignoreFileMasks)
         {
             IEnumerable<string> files = _dirUtility.EnumerateFiles(localPath);
             List<string> newFiles = new List<string>();
@@ -115,6 +125,14 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 if (regEx.IsMatch(fileName))
                 {
                     _logger.LogDebug("File '{file}' skipped: already uploaded", file);
+                    continue;
+                }
+
+                // skip any files that match one of the ignore masks (e.g. files still being written)
+                string? ignoreMask = IgnoreFileMaskUtils.FindMatchingMask(Path.GetFileName(file), ignoreFileMasks);
+                if (ignoreMask != null)
+                {
+                    _logger.LogInformation("Local file {file} ignored for upload: matches ignore file mask {ignoreMask}", file, ignoreMask);
                     continue;
                 }
 

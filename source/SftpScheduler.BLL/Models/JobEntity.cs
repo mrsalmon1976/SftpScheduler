@@ -85,6 +85,11 @@ namespace SftpScheduler.BLL.Models
 
         public TransferMode TransferMode { get; set; }
 
+        /// <summary>
+        /// Masks (separated by space, comma or semi-colon) of files that should be ignored and not transferred: remote files for downloads, local files for uploads.
+        /// </summary>
+        public string? IgnoreFileMasks { get; set; }
+
 
         public virtual IEnumerable<string> LocalCopyPathsAsEnumerable()
         {

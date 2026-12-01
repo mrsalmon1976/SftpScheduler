@@ -1,6 +1,7 @@
 ﻿using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Models;
 using SftpScheduler.BLL.Repositories;
+using SftpScheduler.BLL.Utility;
 using SftpScheduler.Common.IO;
 using System;
 using System.Collections.Generic;
@@ -72,6 +73,13 @@ namespace SftpScheduler.BLL.Validators
             if (jobEntity.Type == JobType.Download && !jobEntity.DeleteAfterDownload && String.IsNullOrWhiteSpace(jobEntity.RemoteArchivePath)) 
             {
                 validationResult.ErrorMessages.Add("Remote archive path must be supplied if deletion after download is not selected");
+            }
+
+            // ignore file masks must not contain invalid characters
+            IEnumerable<string> invalidMasks = IgnoreFileMaskUtils.GetInvalidMasks(jobEntity.IgnoreFileMasks);
+            if (invalidMasks.Any())
+            {
+                validationResult.ErrorMessages.Add($"Ignore file masks contain invalid characters: {String.Join(" ", invalidMasks)} (masks may not contain {String.Join(" ", IgnoreFileMaskUtils.InvalidMaskChars)})");
             }
 
             // for downloads, we also need to make sure the remote folder is not watched by another job

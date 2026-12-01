@@ -19,6 +19,7 @@
         this.fileMask = '';
         this.preserveTimestamp = true;
         this.transferMode = 0;
+        this.ignoreFileMasks = '';
 
         // these default to true, as you don't want the screen showing everything is invalid at first pass
         this.isNameValid = true;
@@ -28,6 +29,7 @@
         this.isLocalPathValid = true;
         this.isRemotePathValid = true;
         this.isRemoteArchivePathValid = false;
+        this.isIgnoreFileMasksValid = true;
     }
 
     convertScheduleToWords = function (text, callback) {
@@ -59,6 +61,7 @@
         this.validateLocalPath();
         this.validateRemoteArchivePath();
         this.validateRemotePath();
+        this.validateIgnoreFileMasks();
         return (
             this.isNameValid
             && this.isHostValid
@@ -67,7 +70,34 @@
             && this.isLocalPathValid
             && this.isRemoteArchivePathValid
             && this.isRemotePathValid
+            && this.isIgnoreFileMasksValid
             );
+    }
+
+    // splits the ignore file masks on space, comma or semi-colon, removing empty entries
+    getIgnoreFileMasks = function () {
+        return (this.ignoreFileMasks || '').split(/[\s,;]+/).filter(m => m.length > 0);
+    }
+
+    // returns masks containing characters that are not valid (wildcards * and ? are allowed)
+    getInvalidIgnoreFileMasks = function () {
+        return this.getIgnoreFileMasks().filter(m => /[\\/:"<>|\x00-\x1f]/.test(m));
+    }
+
+    validateIgnoreFileMasks = function () {
+        this.isIgnoreFileMasksValid = (this.getInvalidIgnoreFileMasks().length == 0);
+        return this.isIgnoreFileMasksValid;
+    }
+
+    // download jobs default to ignoring partial/temp files, upload jobs default to empty - only applied if the
+    // user has not entered their own value
+    applyIgnoreFileMasksDefault = function () {
+        var downloadDefault = '*.filepart *.tmp';
+        var current = (this.ignoreFileMasks || '').trim();
+        if (current == '' || current == downloadDefault) {
+            this.ignoreFileMasks = (this.type == JobTypes.Download ? downloadDefault : '');
+        }
+        this.validateIgnoreFileMasks();
     }
 
     validateHost = function () {

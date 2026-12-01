@@ -204,6 +204,75 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
         }
 
         [Test]
+        public void DownloadFiles_FilesMatchIgnoreMasks_IgnoredFilesNotDownloaded()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: false, remoteArchivePath: "/Archive/");
+            options.IgnoreFileMasks.AddRange(new[] { "*.filepart", "*.tmp" });
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            var remoteFiles = this.CreateRemoteFileList(3, options.RemotePath, false);
+            remoteFiles[0].Name = "upload.csv.filepart";
+            remoteFiles[0].FullName = options.RemotePath + remoteFiles[0].Name;
+            remoteFiles[1].Name = "WORKING.TMP";
+            remoteFiles[1].FullName = options.RemotePath + remoteFiles[1].Name;
+            remoteFiles[2].Name = "complete.csv";
+            remoteFiles[2].FullName = options.RemotePath + remoteFiles[2].Name;
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(remoteFiles);
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+            sessionWrapper.GetUniquePath(Arg.Any<string>(), Arg.Any<string>()).Returns(ci => ci.ArgAt<string>(0) + ci.ArgAt<string>(1));
+
+            ICreateJobFileLogCommand createJobFileLogCommand = Substitute.For<ICreateJobFileLogCommand>();
+            ILogger<FileTransferService> logger = Substitute.For<ILogger<FileTransferService>>();
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(logger: logger, createJobFileLogCommand: createJobFileLogCommand);
+            fileTransferService.DownloadFiles(sessionWrapper, dbContext, options);
+
+            // assert - only the non-ignored file is downloaded, archived and logged
+            sessionWrapper.Received(1).GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>());
+            sessionWrapper.Received(1).GetFiles(remoteFiles[2].FullName, Arg.Any<string>(), options);
+            sessionWrapper.Received(1).MoveFile(Arg.Any<string>(), Arg.Any<string>());
+            sessionWrapper.Received(1).MoveFile(remoteFiles[2].FullName, Arg.Any<string>());
+            createJobFileLogCommand.Received(1).ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<JobFileLogEntity>());
+
+            // assert - ignored files are logged
+            var ignoreLogs = logger.ReceivedCalls()
+                .Where(c => c.GetMethodInfo().Name == "Log")
+                .Select(c => c.GetArguments()[2]?.ToString() ?? "")
+                .Where(m => m.Contains("ignored"))
+                .ToList();
+            Assert.That(ignoreLogs.Count, Is.EqualTo(2));
+            Assert.That(ignoreLogs.Any(m => m.Contains(remoteFiles[0].FullName) && m.Contains("*.filepart")));
+            Assert.That(ignoreLogs.Any(m => m.Contains(remoteFiles[1].FullName) && m.Contains("*.tmp")));
+        }
+
+        [Test]
+        public void DownloadFiles_NoIgnoreMasks_AllFilesDownloaded()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: true);
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            var remoteFiles = this.CreateRemoteFileList(2, options.RemotePath, false);
+            remoteFiles[0].Name = "upload.csv.filepart";
+            remoteFiles[0].FullName = options.RemotePath + remoteFiles[0].Name;
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(remoteFiles);
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService();
+            fileTransferService.DownloadFiles(sessionWrapper, dbContext, options);
+
+            // assert
+            sessionWrapper.Received(2).GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>());
+        }
+
+        [Test]
         public void DownloadFiles_FileDownload_ExecutesCreateJobFileLogCommand()
         {
             // setup
@@ -265,7 +334,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             directoryWrap.EnumerateFiles(localPath).Returns(files);
 
             IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: directoryWrap);
-            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath);
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>());
 
             Assert.That(availableFiles.Count(), Is.EqualTo(0));
         }
@@ -282,11 +351,35 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             directoryWrap.EnumerateFiles(localPath).Returns(files);
 
             IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: directoryWrap);
-            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath);
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>());
 
             Assert.That(availableFiles.Count(), Is.EqualTo(fileCount));
         }
 
+
+        [Test]
+        public void UploadFilesAvailable_FilesMatchIgnoreMasks_IgnoredFilesNotReturnedAndLogged()
+        {
+            string localPath = AppDomain.CurrentDomain.BaseDirectory;
+            string[] files = { "C:\\Temp\\report.csv", "C:\\Temp\\report.csv.FILEPART", "C:\\Temp\\working.tmp", "C:\\Temp\\data.zip" };
+
+            IDirectoryUtility directoryWrap = Substitute.For<IDirectoryUtility>();
+            directoryWrap.EnumerateFiles(localPath).Returns(files);
+            ILogger<FileTransferService> logger = Substitute.For<ILogger<FileTransferService>>();
+
+            IFileTransferService fileTransferService = CreateFileTransferService(logger: logger, directoryWrap: directoryWrap);
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, new[] { "*.filepart", "*.tmp" });
+
+            Assert.That(availableFiles, Is.EqualTo(new[] { "C:\\Temp\\report.csv", "C:\\Temp\\data.zip" }));
+            var ignoreLogs = logger.ReceivedCalls()
+                .Where(c => c.GetMethodInfo().Name == "Log")
+                .Select(c => c.GetArguments()[2]?.ToString() ?? "")
+                .Where(m => m.Contains("ignored"))
+                .ToList();
+            Assert.That(ignoreLogs.Count, Is.EqualTo(2));
+            Assert.That(ignoreLogs.Any(m => m.Contains("report.csv.FILEPART") && m.Contains("*.filepart")));
+            Assert.That(ignoreLogs.Any(m => m.Contains("working.tmp") && m.Contains("*.tmp")));
+        }
 
         [Test]
         public void UploadFilesAvailables_SomeNewFiles_SomeNewFilesReturned()
@@ -302,7 +395,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             directoryWrap.EnumerateFiles(localPath).Returns(allFiles);
 
             IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: directoryWrap);
-            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath);
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>());
 
             Assert.That(newFiles.Count, Is.EqualTo(availableFiles.Count()));
             foreach (string file in newFiles)

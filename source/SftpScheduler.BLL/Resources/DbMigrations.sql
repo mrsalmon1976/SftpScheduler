@@ -55,7 +55,9 @@ ALTER TABLE Job ADD COLUMN TransferMode INTEGER DEFAULT 0;
 --**-- 
 ALTER TABLE Job ADD COLUMN LocalArchivePath TEXT NULL;
 ALTER TABLE Job ADD COLUMN LocalPrefix TEXT NULL;
---**-- 
+--**-- IgnoreFileMasks - all existing jobs (download and upload) receive the default value
+ALTER TABLE Job ADD COLUMN IgnoreFileMasks TEXT DEFAULT '*.filepart *.tmp';
+--**--
 CREATE TABLE IF NOT EXISTS JobLog (
 	Id INTEGER PRIMARY KEY,
 	JobId INTEGER NOT NULL,

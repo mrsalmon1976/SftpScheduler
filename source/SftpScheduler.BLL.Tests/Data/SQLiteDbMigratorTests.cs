@@ -81,6 +81,41 @@ namespace SftpScheduler.BLL.Tests.Data
         }
 
         [Test]
+        public void MigrateDbChanges_Integration_IgnoreFileMasksDefaultedForAllExistingJobs()
+        {
+            IDbContextFactory dbContextFactory = new DbContextFactory(_dbPath, _dbPath);
+            IDbMigrator dbMigrator = new SQLiteDbMigrator(dbContextFactory, new ResourceUtils());
+            dbMigrator.MigrateDbChanges();
+
+            // simulate a database that pre-dates the IgnoreFileMasks column, containing a download and upload job
+            const string insertSql = @"INSERT INTO Job (Name, HostId, Type, Schedule, ScheduleInWords, LocalPath, RemotePath, IsEnabled, Created)
+                VALUES (@Name, 1, @Type, '0 * * ? * * *', 'x', 'C:\Temp', '/', 1, '2026-01-01')";
+            using (IDbContext dbContext = dbContextFactory.GetDefaultDbContext())
+            {
+                dbContext.ExecuteNonQueryAsync("ALTER TABLE Job DROP COLUMN IgnoreFileMasks").GetAwaiter().GetResult();
+                dbContext.ExecuteNonQueryAsync(insertSql, new { Name = "download", Type = 1 }).GetAwaiter().GetResult();
+                dbContext.ExecuteNonQueryAsync(insertSql, new { Name = "upload", Type = 2 }).GetAwaiter().GetResult();
+            }
+
+            // first migration adds the column: all existing jobs get the default
+            dbMigrator.MigrateDbChanges();
+            using (IDbContext dbContext = dbContextFactory.GetDefaultDbContext())
+            {
+                Assert.That(dbContext.ExecuteScalarAsync<string?>("SELECT IgnoreFileMasks FROM Job WHERE Name = 'download'").GetAwaiter().GetResult(), Is.EqualTo(IgnoreFileMaskUtils.DefaultIgnoreFileMasks));
+                Assert.That(dbContext.ExecuteScalarAsync<string?>("SELECT IgnoreFileMasks FROM Job WHERE Name = 'upload'").GetAwaiter().GetResult(), Is.EqualTo(IgnoreFileMaskUtils.DefaultIgnoreFileMasks));
+                dbContext.ExecuteNonQueryAsync("UPDATE Job SET IgnoreFileMasks = '*.part'").GetAwaiter().GetResult();
+            }
+
+            // subsequent migrations must not overwrite user-entered values
+            dbMigrator.MigrateDbChanges();
+            using (IDbContext dbContext = dbContextFactory.GetDefaultDbContext())
+            {
+                Assert.That(dbContext.ExecuteScalarAsync<string?>("SELECT IgnoreFileMasks FROM Job WHERE Name = 'download'").GetAwaiter().GetResult(), Is.EqualTo("*.part"));
+                Assert.That(dbContext.ExecuteScalarAsync<string?>("SELECT IgnoreFileMasks FROM Job WHERE Name = 'upload'").GetAwaiter().GetResult(), Is.EqualTo("*.part"));
+            }
+        }
+
+        [Test]
         public void InitialiseQuartzDb_Integration_DbCreated()
         {
             IDbContextFactory dbContextFactory = new DbContextFactory(_dbPath, _dbPath);

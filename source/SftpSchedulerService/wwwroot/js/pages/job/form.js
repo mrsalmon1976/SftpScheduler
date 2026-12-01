@@ -63,6 +63,23 @@
             }
             return 'bg-primary';
         },
+        getIgnoreFileMasksText() {
+            var invalidMasks = this.job.getInvalidIgnoreFileMasks();
+            if (invalidMasks.length > 0) {
+                return 'Invalid mask(s): ' + invalidMasks.join(' ') + ' - masks may not contain \\ / : " < > |';
+            }
+            var masks = this.job.getIgnoreFileMasks();
+            if (masks.length == 0) {
+                return 'No files will be ignored.';
+            }
+            if (this.job.type == JobTypes.Download) {
+                return 'Remote files matching ' + masks.join(', ') + ' will be ignored and logged, but not downloaded.';
+            }
+            if (this.job.type == JobTypes.Upload) {
+                return 'Local files matching ' + masks.join(', ') + ' will be ignored and logged, but not uploaded.';
+            }
+            return 'Files matching ' + masks.join(', ') + ' will be ignored and logged, but not transferred.';
+        },
         isDownloadVisible() {
             return (this.job.type == JobTypes.Download);
         },
@@ -114,6 +131,7 @@
             this.job.fileMask = jobData.fileMask;
             this.job.preserveTimestamp = jobData.preserveTimestamp;
             this.job.transferMode = jobData.transferMode;
+            this.job.ignoreFileMasks = (jobData.ignoreFileMasks || '');
 
             this.job.validate();
 
@@ -142,6 +160,7 @@
             this.logs = result.data;
         },
         onTypeChange() {
+            this.job.applyIgnoreFileMasksDefault();
             $('[data-toggle="tooltip"]').tooltip();
         },
         setLogReloadInterval() {

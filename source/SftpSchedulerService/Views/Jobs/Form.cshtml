@@ -111,6 +111,19 @@
                             </div>
                         </div>
                         <div class="form-group row">
+                            <label for="job-ignore-file-masks" class="col-sm-2 col-form-label">Ignore File Masks</label>
+                            <div class="col-sm-4">
+                                <input type="text" v-model="job.ignoreFileMasks" @@input="job.validateIgnoreFileMasks()" class="form-control" id="job-ignore-file-masks" placeholder="*.filepart *.tmp" />
+                                <span class="invalid-feedback" :class="{ 'valid-feedback' : job.isIgnoreFileMasksValid }">{{ getIgnoreFileMasksText() }}</span>
+                            </div>
+                            <div class="col-sm-1">
+                                <a href="javascript:void(0);" data-toggle="tooltip"
+                                   title="Files matching any of these masks will be skipped and not transferred (each skipped file is recorded in the application log).  This is useful for ignoring files that are still being written, such as [*.filepart] or [*.tmp] files.  For downloads this applies to remote files and defaults to [*.filepart *.tmp]; for uploads it applies to local files and defaults to blank.  Separate multiple masks with a space, comma or semi-colon.  Use [*] to match any number of characters and [?] to match a single character; matching is not case-sensitive.  Leave blank to ignore nothing.">
+                                    <i class="fa fa-circle-question"></i>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="form-group row">
                             <label for="job-local-path" class="col-sm-2 col-form-label">Local Path</label>
                             <div class="col-sm-4">
                                 <input type="text" v-model="job.localPath" @@blur="job.validateLocalPath()" class="form-control" id="job-local-path" placeholder="\\server\share">

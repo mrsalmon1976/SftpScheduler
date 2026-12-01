@@ -62,6 +62,8 @@ namespace SftpSchedulerService.Models.Job
 
         public string? LocalPrefix { get; set; }
 
+        public string? IgnoreFileMasks { get; set; }
+
 
     }
 }

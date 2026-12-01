@@ -15,7 +15,8 @@ namespace SftpScheduler.BLL.Models
             this.LocalPath = String.Empty;
             this.RemotePath = String.Empty;
             this.LocalCopyPaths = new List<string>();
-            this.FileMask = String.Empty;  
+            this.FileMask = String.Empty;
+            this.IgnoreFileMasks = new List<string>();
         }
 
         public int JobId { get; set; }
@@ -33,5 +34,10 @@ namespace SftpScheduler.BLL.Models
         public string FileMask { get; set; }
 
         public TransferMode TransferMode { get; set; }
+
+        /// <summary>
+        /// Remote files matching any of these masks are ignored (not downloaded).
+        /// </summary>
+        public List<string> IgnoreFileMasks { get; private set; }
     }
 }

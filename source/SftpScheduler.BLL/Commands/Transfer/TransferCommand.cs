@@ -2,6 +2,7 @@
 using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Models;
 using SftpScheduler.BLL.Repositories;
+using SftpScheduler.BLL.Utility;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,7 +49,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
             // for upload jobs, check if there are any files first to avoid the overhead of a connection
             if (jobEntity.Type == JobType.Upload)
             {
-                filesToTransfer.AddRange(_fileTransferService.UploadFilesAvailable(jobEntity.LocalPath));
+                filesToTransfer.AddRange(_fileTransferService.UploadFilesAvailable(jobEntity.LocalPath, IgnoreFileMaskUtils.Parse(jobEntity.IgnoreFileMasks)));
                 if (filesToTransfer.Count == 0)
                 {
                     _logger.LogInformation("No files available for upload for job {JobId}", jobId);
@@ -99,6 +100,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 TransferMode = jobEntity.TransferMode
             };
             options.LocalCopyPaths.AddRange((jobEntity.LocalCopyPaths ?? String.Empty).Split(';').Where(x => x.Length > 0));
+            options.IgnoreFileMasks.AddRange(IgnoreFileMaskUtils.Parse(jobEntity.IgnoreFileMasks));
             return options;
         }
 

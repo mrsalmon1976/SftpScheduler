@@ -376,6 +376,25 @@ namespace SftpScheduler.BLL.Tests.Services.Job
         }
 
         [Test]
+        public void CompareJobs_IgnoreFileMasksChanged_AuditRecordCreated()
+        {
+            // setup
+            IDbContext dbContext = new SubstituteBuilder<IDbContext>().Build();
+            JobEntity jobEntityOld = new SubstituteBuilder<JobEntity>().WithRandomProperties().Build();
+            JobEntity jobEntityNew = ObjectUtils.Clone<JobEntity>(jobEntityOld)!;
+            jobEntityNew.IgnoreFileMasks = Guid.NewGuid().ToString();
+            string userName = Guid.NewGuid().ToString();
+
+            // execute
+            IJobAuditService jobAuditService = new JobAuditService(new HostRepository());
+            var result = jobAuditService.CompareJobs(dbContext, jobEntityOld, jobEntityNew, userName).Result;
+
+            // assert
+            Assert.That(result.Count(), Is.EqualTo(1));
+            AssertAuditLogProperties(result.Single(), jobEntityOld.Id, "IgnoreFileMasks", jobEntityOld.IgnoreFileMasks!, jobEntityNew.IgnoreFileMasks);
+        }
+
+        [Test]
         public void CompareJobs_AllPropertiesChanged_AuditRecordsCreated()
         {
             // setup
@@ -408,6 +427,7 @@ namespace SftpScheduler.BLL.Tests.Services.Job
                 .WithProperty(x => x.TransferMode, TransferMode.Ascii)
                 .WithProperty(x => x.LocalArchivePath, Guid.NewGuid().ToString())
                 .WithProperty(x => x.LocalPrefix, Guid.NewGuid().ToString())
+                .WithProperty(x => x.IgnoreFileMasks, "*.old")
                 .Build();
             JobEntity jobEntityNew = new SubstituteBuilder<JobEntity>()
                 .WithProperty(x => x.Name, Guid.NewGuid().ToString())
@@ -427,14 +447,15 @@ namespace SftpScheduler.BLL.Tests.Services.Job
                 .WithProperty(x => x.TransferMode, TransferMode.Automatic)
                 .WithProperty(x => x.LocalArchivePath, Guid.NewGuid().ToString())
                 .WithProperty(x => x.LocalPrefix, Guid.NewGuid().ToString())
+                .WithProperty(x => x.IgnoreFileMasks, "*.new")
                 .Build();
 
-            // execute 
+            // execute
             IJobAuditService jobAuditService = new JobAuditService(hostRepo);
             var result = jobAuditService.CompareJobs(dbContext, jobEntityOld, jobEntityNew, userName).Result;
 
             // assert
-            Assert.That(result.Count(), Is.EqualTo(17));
+            Assert.That(result.Count(), Is.EqualTo(18));
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "Name"), jobEntityOld.Id, "Name", jobEntityOld.Name, jobEntityNew.Name);
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "Host"), jobEntityOld.Id, "Host", $"{hostEntityOld.Name}", $"{hostEntityNew.Name}");
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "JobType"), jobEntityOld.Id, "JobType", jobEntityOld.Type.ToString(), jobEntityNew.Type.ToString());
@@ -452,6 +473,7 @@ namespace SftpScheduler.BLL.Tests.Services.Job
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "TransferMode"), jobEntityOld.Id, "TransferMode", jobEntityOld.TransferMode.ToString(), jobEntityNew.TransferMode.ToString());
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "LocalArchivePath"), jobEntityOld.Id, "LocalArchivePath", jobEntityOld.LocalArchivePath ?? String.Empty, jobEntityNew.LocalArchivePath ?? String.Empty);
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "LocalPrefix"), jobEntityOld.Id, "LocalPrefix", jobEntityOld.LocalPrefix ?? String.Empty, jobEntityNew.LocalPrefix ?? String.Empty);
+            AssertAuditLogProperties(result.Single(x => x.PropertyName == "IgnoreFileMasks"), jobEntityOld.Id, "IgnoreFileMasks", "*.old", "*.new");
         }
 
 

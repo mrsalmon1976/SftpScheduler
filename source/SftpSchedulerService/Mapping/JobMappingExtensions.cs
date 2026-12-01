@@ -28,6 +28,7 @@ namespace SftpSchedulerService.Mapping
                 FileMask = jobEntity.FileMask,
                 PreserveTimestamp = jobEntity.PreserveTimestamp,
                 TransferMode = jobEntity.TransferMode,
+                IgnoreFileMasks = jobEntity.IgnoreFileMasks,
             };
         }
 
@@ -53,6 +54,7 @@ namespace SftpSchedulerService.Mapping
                 FileMask = jobViewModel.FileMask,
                 PreserveTimestamp = jobViewModel.PreserveTimestamp,
                 TransferMode = jobViewModel.TransferMode,
+                IgnoreFileMasks = jobViewModel.IgnoreFileMasks,
             };
         }
     }

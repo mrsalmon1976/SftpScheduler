@@ -98,6 +98,10 @@ namespace SftpScheduler.BLL.Services.Job
             {
                 changes.Add(new JobAuditLogEntity(hostId, "LocalPrefix", currentJobEntity.LocalPrefix, updatedJobEntity.LocalPrefix, userName));
             }
+            if (currentJobEntity.IgnoreFileMasks != updatedJobEntity.IgnoreFileMasks)
+            {
+                changes.Add(new JobAuditLogEntity(hostId, "IgnoreFileMasks", currentJobEntity.IgnoreFileMasks, updatedJobEntity.IgnoreFileMasks, userName));
+            }
 
             return changes;
         }
