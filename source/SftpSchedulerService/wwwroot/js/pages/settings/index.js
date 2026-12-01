@@ -75,10 +75,13 @@
             this.isLoading = true;
             $('#toastsContainerTopRight > .toast').remove();
 
-            // make sure all is valid
-            if (!this.settings.validate()) {
+            // make sure all is valid - all errors are shown, as invalid fields may be on a tab that is not visible
+            var validationErrors = this.settings.getValidationErrors();
+            if (validationErrors.length > 0) {
                 this.isLoading = false;
-                UiHelpers.showErrorToast('Validation Failure', '', 'Settings missing or invalid.', 10000);
+                for (var i = 0; i < validationErrors.length; i++) {
+                    UiHelpers.showErrorToast('Validation Error', '', validationErrors[i], 10000);
+                }
                 return;
             }
 

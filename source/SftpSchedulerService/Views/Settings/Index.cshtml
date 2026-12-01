@@ -30,13 +30,13 @@
         <div class="card-header p-0 border-bottom-0">
             <ul class="nav nav-tabs" id="custom-tabs-two-tab" role="tablist">
                 <li class="nav-item">
-                    <a class="nav-link active" id="tab-settings-general" data-toggle="pill" href="#tab-settings-general-content" role="tab" aria-controls="tab-settings-general-content" aria-selected="true">General</a>
+                    <a class="nav-link active" id="tab-settings-general" data-toggle="pill" href="#tab-settings-general-content" role="tab" aria-controls="tab-settings-general-content" aria-selected="true">General <i v-if="!settings.isGeneralTabValid()" class="fa fa-circle-exclamation text-danger" title="This tab contains invalid settings"></i></a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" id="tab-settings-smtp" data-toggle="pill" href="#tab-settings-smtp-content" role="tab" aria-controls="tab-settings-smtp-content" aria-selected="false">SMTP</a>
+                    <a class="nav-link" id="tab-settings-smtp" data-toggle="pill" href="#tab-settings-smtp-content" role="tab" aria-controls="tab-settings-smtp-content" aria-selected="false">SMTP <i v-if="!settings.isSmtpTabValid()" class="fa fa-circle-exclamation text-danger" title="This tab contains invalid settings"></i></a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" id="tab-settings-notifications" data-toggle="pill" href="#tab-settings-notifications-content" role="tab" aria-controls="tab-settings-notifications-content" aria-selected="false">Notifications</a>
+                    <a class="nav-link" id="tab-settings-notifications" data-toggle="pill" href="#tab-settings-notifications-content" role="tab" aria-controls="tab-settings-notifications-content" aria-selected="false">Notifications <i v-if="!settings.isNotificationsTabValid()" class="fa fa-circle-exclamation text-danger" title="This tab contains invalid settings"></i></a>
                 </li>
             </ul>
         </div>
@@ -55,7 +55,8 @@
                         <div class="form-group row">
                             <label for="settings-max-concurrent-jobs" class="col-sm-2 col-form-label">Concurrent Jobs</label>
                             <div class="col-sm-4">
-                                <input type="number" v-model="settings.maxConcurrentJobs" size="2" min="1" max="20" class="form-control" id="settings-max-concurrent-jobs" autocomplete="false">
+                                <input type="number" v-model="settings.maxConcurrentJobs" @@blur="settings.validateMaxConcurrentJobs()" size="2" min="1" max="20" step="1" class="form-control" id="settings-max-concurrent-jobs" autocomplete="false">
+                                <span v-if="!settings.isMaxConcurrentJobsValid" class="error invalid-feedback">Please provide a whole number between 1 and 20<br /></span>
                                 <span class="feedback">
                                     Be careful with this setting.  Too many concurrent jobs may overload the server or your network.  
                                 </span>
@@ -64,7 +65,8 @@
                         <div class="form-group row">
                             <label for="settings-port" class="col-sm-2 col-form-label">Port</label>
                             <div class="col-sm-4">
-                                <input type="number" v-model="settings.port" size="5" min="1" max="49151" class="form-control" id="settings-port" autocomplete="false">
+                                <input type="number" v-model="settings.port" @@blur="settings.validatePort()" size="5" min="1" max="49151" step="1" class="form-control" id="settings-port" autocomplete="false">
+                                <span v-if="!settings.isPortValid" class="error invalid-feedback">Please provide a whole number between 1 and 49151<br /></span>
                                 <span class="feedback">
                                     This is the port number used by the application.  Default port number is 8642.
                                 </span>
@@ -73,9 +75,10 @@
                         <div class="form-group row">
                             <label for="settings-certificate-path" class="col-sm-2 col-form-label">Certificate Path</label>
                             <div class="col-sm-4">
-                                <input type="text" v-model="settings.certificatePath" size="5" maxlength="256" class="form-control" id="settings-certificate-path" autocomplete="false">
+                                <input type="text" v-model="settings.certificatePath" @@blur="settings.validateCertificatePath()" size="5" maxlength="256" class="form-control" id="settings-certificate-path" placeholder="C:\Certificates\server.pfx" autocomplete="false">
+                                <span v-if="!settings.isCertificatePathValid" class="error invalid-feedback">Please provide an absolute path, e.g. C:\Certificates\server.pfx<br /></span>
                                 <span class="feedback">
-                                    The absolute path to a valid certificate .pfx file.  Leave this blank to continue using HTTP.
+                                    The absolute path to a valid certificate .pfx file.  Leave this blank to continue using HTTP.  When saved, the certificate is checked to make sure it exists and can be opened with the password below.
                                 </span>
                             </div>
                         </div>
@@ -96,14 +99,15 @@
                         <div class="form-group row">
                             <label for="settings-smtp-host" class="col-sm-2 col-form-label">Host</label>
                             <div class="col-sm-4">
-                                <input type="text" v-model="settings.smtpHost" @@blur="settings.validateSmtpHost()" class="form-control" id="settings-smtp-host" placeholder="mail.yourdomain.com or 192.168.0.1">
-                                <span v-if="!settings.isSmtpHostValid" class="error invalid-feedback">Please provide a valid host</span>
+                                <input type="text" v-model="settings.smtpHost" @@blur="settings.validateSmtpHost(); settings.validateSmtpFromEmail()" class="form-control" id="settings-smtp-host" placeholder="mail.yourdomain.com or 192.168.0.1">
+                                <span v-if="!settings.isSmtpHostValid" class="error invalid-feedback">Please provide a valid host name or IP address, without a protocol or port (e.g. mail.yourdomain.com)</span>
                             </div>
                         </div>
                         <div class="form-group row">
                             <label for="settings-smtp-port" class="col-sm-2 col-form-label">Port</label>
                             <div class="col-sm-4">
-                                <input type="number" v-model="settings.smtpPort" size="2" min="1" max="65536" class="form-control" id="settings-smtp-port" autocomplete="false">
+                                <input type="number" v-model="settings.smtpPort" @@blur="settings.validateSmtpPort()" size="2" min="1" max="65535" step="1" class="form-control" id="settings-smtp-port" autocomplete="false">
+                                <span v-if="!settings.isSmtpPortValid" class="error invalid-feedback">Please provide a whole number between 1 and 65535</span>
                             </div>
                         </div>
                         <div class="form-group row">
@@ -135,7 +139,7 @@
                             <label for="settings-smtp-from-email" class="col-sm-2 col-form-label">From Email</label>
                             <div class="col-sm-4">
                                 <input type="text" v-model="settings.smtpFromEmail" @@blur="settings.validateSmtpFromEmail()" class="form-control" id="settings-smtp-from-email" placeholder="donotreply@yourdomain.com">
-                                <span v-if="!settings.isSmtpFromEmailValid" class="error invalid-feedback">Please provide a valid email address</span>
+                                <span v-if="!settings.isSmtpFromEmailValid" class="error invalid-feedback">Please provide a valid email address - this is required when an SMTP host is supplied</span>
                             </div>
                         </div>
                     </form>
@@ -156,6 +160,7 @@
                                     RenderDigestCheckBox(DayOfWeek.Sunday);
                                 }
                                 <br />
+                                <span v-if="!settings.isDigestDaysValid" class="error invalid-feedback">Invalid digest day(s) selected<br /></span>
                                 <span class="feedback">
                                     If days are selected and SMTP properties have been captured, an email will be sent to all administrators on these days if there are failing jobs.
                                 </span>
@@ -164,8 +169,9 @@
                         <div class="form-group row">
                             <label for="settings-digest-time" class="col-sm-2 col-form-label">Email Digest Time</label>
                             <div class="col-sm-4">
-                                <select v-model="settings.digestTime" class="form-control" asp-items="DigestDayOptions">
+                                <select v-model="settings.digestTime" @@change="settings.validateDigestTime()" class="form-control" asp-items="DigestDayOptions">
                                 </select>
+                                <span v-if="!settings.isDigestTimeValid" class="error invalid-feedback">Please select a digest time</span>
                             </div>
                         </div>
                     </form>
