@@ -7,12 +7,83 @@ using SftpScheduler.Test.Common;
 using SftpSchedulerService.Config;
 using SftpSchedulerService.Models.Settings;
 using SftpSchedulerService.ViewOrchestrators.Api.Settings;
+using SftpSchedulerService.Validators;
+using SftpScheduler.BLL.Validators;
+using Microsoft.AspNetCore.Mvc;
 
 namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Settings
 {
 	[TestFixture]
 	public class SettingsUpdateOrchestratorTests
 	{
+		[Test]
+		public async Task Execute_InvalidSettings_ReturnsBadRequestAndNothingSaved()
+		{
+			// setup
+			IStartupSettingProvider startupSettingProvider = Substitute.For<IStartupSettingProvider>();
+			startupSettingProvider.Load().Returns(new StartupSettings());
+			IDbContextFactory dbContextFactory = Substitute.For<IDbContextFactory>();
+			IGlobalUserSettingProvider globalUserSettingProvider = Substitute.For<IGlobalUserSettingProvider>();
+			IUpsertDigestCommand upsertDigestCommand = Substitute.For<IUpsertDigestCommand>();
+
+			ValidationResult validationResult = new ValidationResult(new[] { "Port must be between 1 and 49151", "SMTP port must be between 1 and 65535" });
+			IGlobalSettingsValidator validator = Substitute.For<IGlobalSettingsValidator>();
+			GlobalSettingsViewModel globalSettingsViewModel = new GlobalSettingsViewModel { Port = 0, SmtpPort = 0, MaxConcurrentJobs = 5 };
+			validator.Validate(globalSettingsViewModel).Returns(validationResult);
+
+			// execute
+			var orchestrator = CreateOrchestrator(globalUserSettingProvider: globalUserSettingProvider, startupSettingProvider: startupSettingProvider
+				, upsertDigestCommand: upsertDigestCommand, globalSettingsValidator: validator, dbContextFactory: dbContextFactory);
+			IActionResult result = await orchestrator.Execute(globalSettingsViewModel);
+
+			// assert
+			Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+			Assert.That(((BadRequestObjectResult)result).Value, Is.SameAs(validationResult));
+			await startupSettingProvider.DidNotReceive().Save(Arg.Any<StartupSettings>());
+			dbContextFactory.DidNotReceive().GetDefaultDbContext();
+			await globalUserSettingProvider.DidNotReceiveWithAnyArgs().UpdateChangedValue(default!, default!, default(string)!, default(string)!);
+			await upsertDigestCommand.DidNotReceiveWithAnyArgs().Execute(default!, default);
+		}
+
+		[Test]
+		public async Task Execute_ValidSettings_ValidatedAndReturnsOk()
+		{
+			// setup
+			IStartupSettingProvider startupSettingProvider = Substitute.For<IStartupSettingProvider>();
+			startupSettingProvider.Load().Returns(new StartupSettings());
+			GlobalSettingsViewModel globalSettingsViewModel = new GlobalSettingsViewModel();
+			IGlobalSettingsValidator validator = Substitute.For<IGlobalSettingsValidator>();
+			validator.Validate(globalSettingsViewModel).Returns(new ValidationResult());
+
+			// execute
+			var orchestrator = CreateOrchestrator(startupSettingProvider: startupSettingProvider, globalSettingsValidator: validator);
+			IActionResult result = await orchestrator.Execute(globalSettingsViewModel);
+
+			// assert
+			validator.Received(1).Validate(globalSettingsViewModel);
+			Assert.That(result, Is.InstanceOf<OkResult>());
+		}
+
+		[Test]
+		public async Task Execute_SmtpPasswordIgnored_PasswordNotUpdated()
+		{
+			// setup - this mirrors the UI default: "leave unchanged" ticked and a blank password sent
+			IDbContext dbContext = Substitute.For<IDbContext>();
+			IStartupSettingProvider startupSettingProvider = Substitute.For<IStartupSettingProvider>();
+			startupSettingProvider.Load().Returns(new StartupSettings());
+			IGlobalUserSettingProvider globalUserSettingProvider = new SubstituteBuilder<IGlobalUserSettingProvider>()
+				.WithProperty(x => x.SmtpPassword, "encrypted-stored-password")
+				.Build();
+			GlobalSettingsViewModel globalSettingsViewModel = new GlobalSettingsViewModel { SmtpPassword = "", SmtpPasswordIgnored = true };
+
+			// execute
+			var orchestrator = CreateOrchestrator(dbContext: dbContext, globalUserSettingProvider: globalUserSettingProvider, startupSettingProvider: startupSettingProvider);
+			await orchestrator.Execute(globalSettingsViewModel);
+
+			// assert
+			await globalUserSettingProvider.DidNotReceive().UpdateChangedValue(Arg.Any<IDbContext>(), GlobalUserSettingKey.SmtpPassword, Arg.Any<string>(), Arg.Any<string>());
+		}
+
 		[Test]
 		public void Execute_StartupSettingsChanged_Saved()
 		{
@@ -264,7 +335,10 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Settings
                 .WithProperty(x => x.SmtpPassword, "oldpass")
                 .Build();
 
-            GlobalSettingsViewModel globalSettingsViewModel = new SubstituteBuilder<GlobalSettingsViewModel>().WithProperty(x => x.SmtpPassword, "newpass").Build();
+            GlobalSettingsViewModel globalSettingsViewModel = new SubstituteBuilder<GlobalSettingsViewModel>()
+                .WithProperty(x => x.SmtpPassword, "newpass")
+                .WithProperty(x => x.SmtpPasswordIgnored, false)
+                .Build();
 
 			// execute
 			var orchestrator = CreateOrchestrator(dbContext: dbContext, globalUserSettingProvider: globalUserSettingProvider, startupSettingProvider: startupSettingProvider);
@@ -341,6 +415,8 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Settings
 			, IStartupSettingProvider? startupSettingProvider = null
 			, IUpsertDigestCommand? upsertDigestCommand = null
 			, IUpsertGlobalUserSettingCommand? upsertGlobalUserSettingCommand = null
+			, IGlobalSettingsValidator? globalSettingsValidator = null
+			, IDbContextFactory? dbContextFactory = null
 			)
 		{
 			dbContext ??= Substitute.For<IDbContext>();
@@ -349,10 +425,20 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Settings
 			upsertDigestCommand ??= Substitute.For<IUpsertDigestCommand>();
 			upsertGlobalUserSettingCommand ??= Substitute.For<IUpsertGlobalUserSettingCommand>();
 
-			IDbContextFactory dbContextFactory = Substitute.For<IDbContextFactory>();
-			dbContextFactory.GetDefaultDbContext().Returns(dbContext);
+			// by default, settings are valid - validation rules themselves are tested in GlobalSettingsValidatorTests
+			if (globalSettingsValidator == null)
+			{
+				globalSettingsValidator = Substitute.For<IGlobalSettingsValidator>();
+				globalSettingsValidator.Validate(Arg.Any<GlobalSettingsViewModel>()).Returns(new ValidationResult());
+			}
 
-			return new SettingsUpdateOrchestrator(dbContextFactory, globalUserSettingProvider, startupSettingProvider, upsertDigestCommand, upsertGlobalUserSettingCommand);
+			if (dbContextFactory == null)
+			{
+				dbContextFactory = Substitute.For<IDbContextFactory>();
+				dbContextFactory.GetDefaultDbContext().Returns(dbContext);
+			}
+
+			return new SettingsUpdateOrchestrator(dbContextFactory, globalUserSettingProvider, startupSettingProvider, upsertDigestCommand, upsertGlobalUserSettingCommand, globalSettingsValidator);
 		}
 
 

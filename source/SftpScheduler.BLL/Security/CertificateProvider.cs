@@ -10,7 +10,7 @@ namespace SftpScheduler.BLL.Security
 
 	}
 
-	public class CertificateProvider
+	public class CertificateProvider : ICertificateProvider
 	{
 		private readonly IFileUtility _fileUtility;
 
@@ -19,7 +19,7 @@ namespace SftpScheduler.BLL.Security
 			_fileUtility = fileUtility;
 		}
 
-		public X509Certificate2? LoadCertificate(string certificatePath, string certificatePassword)
+		public X509Certificate2 LoadCertificate(string certificatePath, string certificatePassword)
 		{
 			if (!_fileUtility.Exists(certificatePath))
 			{

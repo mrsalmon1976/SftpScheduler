@@ -103,8 +103,14 @@ class UiHelpers
 class ValidationUtils {
 
     static isEmailValid(email) {
-        const re = new RegExp('^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$', 'i')
+        const re = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
         return re.test(email);
+    }
+
+    // host name (e.g. "mail" or "mail.domain.com") or IPv4 address - no protocol, port, path or spaces
+    static isHostValid(host) {
+        const re = /^(?=.{1,253}$)[A-Z0-9]([A-Z0-9-]{0,61}[A-Z0-9])?(\.[A-Z0-9]([A-Z0-9-]{0,61}[A-Z0-9])?)*$/i;
+        return re.test(host);
     }
 
 };

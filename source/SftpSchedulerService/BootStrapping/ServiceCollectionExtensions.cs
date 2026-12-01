@@ -11,7 +11,9 @@ using SftpScheduler.BLL.Identity;
 using SftpScheduler.BLL.Jobs;
 using SftpScheduler.BLL.Models;
 using SftpScheduler.BLL.Repositories;
+using SftpScheduler.BLL.Security;
 using SftpScheduler.BLL.Validators;
+using SftpSchedulerService.Validators;
 using SftpSchedulerService.Config;
 using SftpSchedulerService.ViewOrchestrators.Api.Cron;
 using SftpSchedulerService.ViewOrchestrators.Api.Host;
@@ -242,7 +244,9 @@ namespace SftpSchedulerService.BootStrapping
 
         public static void AddValidators(this IServiceCollection services)
         {
+            services.AddTransient<ICertificateProvider, CertificateProvider>();
             services.AddTransient<IEmailValidator, EmailValidator>();
+            services.AddTransient<IGlobalSettingsValidator, GlobalSettingsValidator>();
             services.AddTransient<IHostValidator, HostValidator>();
             services.AddTransient<IJobValidator, JobValidator>();
             services.AddTransient<ISmtpHostValidator, SmtpHostValidator>();

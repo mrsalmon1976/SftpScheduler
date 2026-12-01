@@ -12,6 +12,7 @@ using SftpSchedulerService.Config;
 using SftpSchedulerService.Mapping;
 using SftpSchedulerService.Models;
 using SftpSchedulerService.Models.Settings;
+using SftpSchedulerService.Validators;
 
 namespace SftpSchedulerService.ViewOrchestrators.Api.Settings
 {
@@ -27,18 +28,27 @@ namespace SftpSchedulerService.ViewOrchestrators.Api.Settings
         private readonly IStartupSettingProvider _startupSettingProvider;
         private readonly IUpsertDigestCommand _upsertDigestCommand;
         private readonly IUpsertGlobalUserSettingCommand _upsertGlobalUserSettingCommand;
+        private readonly IGlobalSettingsValidator _globalSettingsValidator;
 
-        public SettingsUpdateOrchestrator(IDbContextFactory dbContextFactory, IGlobalUserSettingProvider globalUserSettingProvider, IStartupSettingProvider startupSettingProvider, IUpsertDigestCommand upsertDigestCommand, IUpsertGlobalUserSettingCommand upsertGlobalUserSettingCommand)
+        public SettingsUpdateOrchestrator(IDbContextFactory dbContextFactory, IGlobalUserSettingProvider globalUserSettingProvider, IStartupSettingProvider startupSettingProvider, IUpsertDigestCommand upsertDigestCommand, IUpsertGlobalUserSettingCommand upsertGlobalUserSettingCommand, IGlobalSettingsValidator globalSettingsValidator)
         {
             _dbContextFactory = dbContextFactory;
             _globalUserSettingProvider = globalUserSettingProvider;
             _startupSettingProvider = startupSettingProvider;
             _upsertDigestCommand = upsertDigestCommand;
             _upsertGlobalUserSettingCommand = upsertGlobalUserSettingCommand;
+            _globalSettingsValidator = globalSettingsValidator;
         }
 
         public async Task<IActionResult> Execute(GlobalSettingsViewModel globalSettingsViewModel)
         {
+            // validate everything before anything is saved
+            var validationResult = _globalSettingsValidator.Validate(globalSettingsViewModel);
+            if (!validationResult.IsValid)
+            {
+                return new BadRequestObjectResult(validationResult);
+            }
+
             // startup settings first - only save if they have changed
             var currentStartupSettings = _startupSettingProvider.Load();
             StartupSettings newStartupSettings = new StartupSettings();
@@ -68,7 +78,12 @@ namespace SftpSchedulerService.ViewOrchestrators.Api.Settings
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpHost, currentStoredSettings.SmtpHost, globalSettingsViewModel.SmtpHost);
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpPort, currentStoredSettings.SmtpPort, globalSettingsViewModel.SmtpPort);
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpUserName, currentStoredSettings.SmtpUserName, globalSettingsViewModel.SmtpUserName);
-            await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpPassword, currentStoredSettings.SmtpPassword, globalSettingsViewModel.SmtpPassword);
+            // the password is only updated if the user has chosen to change it - otherwise the (blank) value supplied by the
+            // client would overwrite the stored password
+            if (!globalSettingsViewModel.SmtpPasswordIgnored)
+            {
+                await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpPassword, currentStoredSettings.SmtpPassword, globalSettingsViewModel.SmtpPassword);
+            }
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpEnableSsl, currentStoredSettings.SmtpEnableSsl, globalSettingsViewModel.SmtpEnableSsl);
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpFromName, currentStoredSettings.SmtpFromName, globalSettingsViewModel.SmtpFromName);
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpFromEmail, currentStoredSettings.SmtpFromEmail, globalSettingsViewModel.SmtpFromEmail);
