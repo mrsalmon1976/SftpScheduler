@@ -16,7 +16,7 @@ namespace SftpScheduler.BLL.Commands.Job
         /// The number of rows deleted per statement.  Deleting in batches keeps each statement well within the command timeout,
         /// and releases the database write lock between batches so running transfer jobs can continue to log files.
         /// </summary>
-        public const int DefaultBatchSize = 5000;
+        public const int DefaultBatchSize = 1000;
 
         public int BatchSize { get; set; } = DefaultBatchSize;
 

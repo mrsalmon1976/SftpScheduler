@@ -8,7 +8,7 @@ using SftpScheduler.Common;
 namespace SftpScheduler.BLL.Jobs
 {
     /// <summary>
-    /// Runs daily, deleting file transfer logs (JobFileLog) that are older than the configured retention period.
+    /// Runs hourly, deleting file transfer logs (JobFileLog) that are older than the configured retention period.
     /// </summary>
     [DisallowConcurrentExecution]
     public class FileLogCleanupJob : IJob
@@ -16,9 +16,10 @@ namespace SftpScheduler.BLL.Jobs
         public const string GroupName = "FileLogCleanupJob";
 
         /// <summary>
-        /// Runs every day at 23:00 (server time)
+        /// Runs every hour, on the hour (server time).  Running frequently keeps each run small, rather than deleting a full
+        /// day's worth of logs at once.
         /// </summary>
-        public const string CronSchedule = "0 0 23 ? * * *";
+        public const string CronSchedule = "0 0 * ? * * *";
 
         private readonly ILogger<FileLogCleanupJob> _logger;
         private readonly IDbContextFactory _dbContextFactory;

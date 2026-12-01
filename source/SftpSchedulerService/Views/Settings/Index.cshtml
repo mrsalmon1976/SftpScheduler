@@ -97,7 +97,7 @@
                                 <input type="number" v-model="settings.fileLogRetentionDays" @@blur="settings.validateFileLogRetentionDays()" min="0" step="1" class="form-control" id="settings-file-log-retention-days" autocomplete="false">
                                 <span v-if="!settings.isFileLogRetentionDaysValid" class="error invalid-feedback">Please provide 0 or a positive whole number<br /></span>
                                 <span class="feedback">
-                                    The number of days file transfer logs are kept for.  Older logs are deleted daily at 23:00.  Set to 0 to keep logs forever.  Default is 365.  No restart is required.
+                                    The number of days file transfer logs are kept for.  Older logs are deleted every hour.  Set to 0 to keep logs forever.  Default is 365.  No restart is required.
                                 </span>
                             </div>
                         </div>

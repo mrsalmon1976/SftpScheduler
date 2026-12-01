@@ -9,7 +9,7 @@ namespace SftpScheduler.BLL.Commands.Job
     }
 
     /// <summary>
-    /// Ensures the daily file log cleanup job is scheduled.  The job always runs - it reads the retention setting each time it
+    /// Ensures the hourly file log cleanup job is scheduled.  The job always runs - it reads the retention setting each time it
     /// executes, so changes to the setting do not require the job to be rescheduled.
     /// </summary>
     public class ScheduleFileLogCleanupJobCommand : IScheduleFileLogCleanupJobCommand

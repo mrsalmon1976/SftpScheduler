@@ -10,7 +10,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Job
     public class ScheduleFileLogCleanupJobCommandTests
     {
         [Test]
-        public void Execute_SchedulesDailyJobReplacingAnyExisting()
+        public void Execute_SchedulesHourlyJobReplacingAnyExisting()
         {
             // setup
             ISchedulerFactory schedulerFactory = Substitute.For<ISchedulerFactory>();
@@ -39,16 +39,16 @@ namespace SftpScheduler.BLL.Tests.Commands.Job
         }
 
         [Test]
-        public void CronSchedule_FiresDailyAt2300()
+        public void CronSchedule_FiresHourlyOnTheHour()
         {
             CronExpression cron = new CronExpression(FileLogCleanupJob.CronSchedule) { TimeZone = TimeZoneInfo.Utc };
-            DateTimeOffset start = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+            DateTimeOffset start = new DateTimeOffset(2026, 12, 1, 23, 15, 30, TimeSpan.Zero);
 
             DateTimeOffset first = cron.GetNextValidTimeAfter(start)!.Value;
             DateTimeOffset second = cron.GetNextValidTimeAfter(first)!.Value;
 
-            Assert.That(first, Is.EqualTo(new DateTimeOffset(2026, 12, 1, 23, 0, 0, TimeSpan.Zero)));
-            Assert.That(second, Is.EqualTo(new DateTimeOffset(2026, 12, 2, 23, 0, 0, TimeSpan.Zero)));
+            Assert.That(first, Is.EqualTo(new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero)));
+            Assert.That(second, Is.EqualTo(new DateTimeOffset(2026, 12, 2, 1, 0, 0, TimeSpan.Zero)));
         }
     }
 }
