@@ -171,6 +171,73 @@ function ExtractRelease {
     LogMessage -msg "Release unzipped to '$global:tempExtractionFolder'"
 }
 
+# Returns the folders where the .NET runtimes may be installed, in the order the .NET host searches them.
+function GetDotNetInstallFolders {
+    $folders = @()
+    if ($Env:DOTNET_ROOT) {
+        $folders += $Env:DOTNET_ROOT
+    }
+    $registered = Get-ItemProperty -Path "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\x64" -Name "InstallLocation" -ErrorAction SilentlyContinue
+    if ($registered -and $registered.InstallLocation) {
+        $folders += $registered.InstallLocation
+    }
+    $folders += "$Env:ProgramFiles\dotnet"
+    return $folders | Select-Object -Unique
+}
+
+# Parses a runtime version such as "10.0.1" or "10.0.0-rc.1", ignoring any pre-release suffix.
+function ParseRuntimeVersion {
+    param ([System.String]$version)
+    $parsed = $null
+    if ([System.Version]::TryParse(($version -split '-')[0], [ref]$parsed)) {
+        return $parsed
+    }
+    return $null
+}
+
+# Checks that every framework the new release needs (as listed in its runtimeconfig.json) is installed.
+# A framework is satisfied by an installed version with the same major version that is at least the
+# required version, which matches the .NET default roll-forward behaviour.
+function AssertRequiredRuntimesInstalled {
+    $runtimeConfigPath = "$global:tempExtractionFolder\$([System.IO.Path]::GetFileNameWithoutExtension($global:serviceExecutableName)).runtimeconfig.json"
+    if (-not (Test-Path -Path $runtimeConfigPath)) {
+        LogMessage -msg "Runtime configuration '$runtimeConfigPath' not found - skipping runtime check" -level "WARN"
+        return
+    }
+
+    $runtimeOptions = (Get-Content -Path $runtimeConfigPath -Raw | ConvertFrom-Json).runtimeOptions
+    $frameworks = @()
+    if ($runtimeOptions.frameworks) { $frameworks += $runtimeOptions.frameworks }
+    if ($runtimeOptions.framework) { $frameworks += $runtimeOptions.framework }
+
+    $installFolders = GetDotNetInstallFolders
+    $missing = @()
+
+    foreach ($framework in $frameworks) {
+        $required = ParseRuntimeVersion -version $framework.version
+        $installed = @()
+        foreach ($folder in $installFolders) {
+            $frameworkFolder = Join-Path $folder "shared\$($framework.name)"
+            if (Test-Path -Path $frameworkFolder) {
+                $installed += Get-ChildItem -Path $frameworkFolder -Directory | ForEach-Object { ParseRuntimeVersion -version $_.Name } | Where-Object { $_ }
+            }
+        }
+
+        $match = $installed | Where-Object { $_.Major -eq $required.Major -and $_ -ge $required } | Sort-Object -Descending | Select-Object -First 1
+        if ($match) {
+            LogMessage -msg "Required runtime $($framework.name) $($framework.version) found (installed: $match)"
+        }
+        else {
+            $missing += "$($framework.name) $($framework.version)"
+        }
+    }
+
+    if ($missing.Count -gt 0) {
+        $major = (ParseRuntimeVersion -version $frameworks[0].version).Major
+        throw "The new version requires runtime(s) that are not installed: $($missing -join ', '). Install the ASP.NET Core Runtime $major.0 from https://dotnet.microsoft.com/download/dotnet/$major.0 and run this script again. No changes have been made."
+    }
+}
+
 function GetLatestVersion {
 
     # GitHub requires a User-Agent; Accept and X-GitHub-Api-Version are recommended
@@ -362,6 +429,9 @@ function Run {
 
         # unzip latest version
         ExtractRelease -zipPath $zipPath
+
+        # make sure the runtimes the new version needs are installed before anything is changed
+        AssertRequiredRuntimesInstalled
 
         # back up current service files
         $backupPath = BackupCurrent -currentVersion $versionInstalled
