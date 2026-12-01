@@ -39,6 +39,22 @@ namespace SftpScheduler.BLL.Repositories
             return await dbContext.QueryAsync<JobFileLogEntity>(sql, new { JobIds = ids });
         }
 
+        /// <summary>
+        /// Returns the number of files logged for each job with a StartDate within the supplied (inclusive) range. Jobs with no
+        /// files in the range are not included.
+        /// </summary>
+        public virtual async Task<IEnumerable<JobFileCountEntity>> GetFileCountsByJobBetweenAsync(IDbContext dbContext, DateTime startDate, DateTime endDate)
+        {
+            const string sql = @"SELECT JobId, COUNT(*) AS FileCount
+                FROM JobFileLog
+                WHERE StartDate >= @StartDate
+                AND StartDate <= @EndDate
+                GROUP BY JobId";
+            // pass the dates as DateTime parameters so the provider formats them exactly as it does when JobFileLog rows are
+            // written (full precision text), so comparisons at the range boundaries are correct
+            return await dbContext.QueryAsync<JobFileCountEntity>(sql, new { StartDate = startDate, EndDate = endDate });
+        }
+
 
     }
 }

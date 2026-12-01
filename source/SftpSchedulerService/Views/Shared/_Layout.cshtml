@@ -133,6 +133,7 @@
                         <ul class="nav nav-treeview" :style="{ display: reportSubMenuStyle }">
                             @{
                                 RenderMenuItem("menu-reports-failingjobs", "Failing jobs", "/reports/failingjobs", "fa-solid fa-chevron-right", new string[] { UserRoles.User, UserRoles.Admin });
+                                RenderMenuItem("menu-reports-filecounts", "Files per job", "/reports/filecounts", "fa-solid fa-chevron-right", new string[] { UserRoles.User, UserRoles.Admin });
                                 RenderMenuItem("menu-reports-notransfers", "Jobs without transfers", "/reports/notransfers", "fa-solid fa-chevron-right", new string[] { UserRoles.User, UserRoles.Admin });
                             }
                         </ul>

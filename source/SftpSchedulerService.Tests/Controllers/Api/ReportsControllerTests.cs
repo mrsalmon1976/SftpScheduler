@@ -102,5 +102,50 @@ namespace SftpSchedulerService.Tests.Controllers.Api
 
         #endregion
 
+        #region FileCounts Tests
+
+        const string UrlGetFileCounts = "/api/reports/filecounts";
+
+        [Test]
+        public void FileCounts_ExecuteSuccess()
+        {
+            string[] roles = { UserRoles.User };
+            IReportFileCountsOrchestrator orchestrator = Substitute.For<IReportFileCountsOrchestrator>();
+            var configureServices = ControllerTestHelper.CreateConfiguration<IReportFileCountsOrchestrator>(orchestrator);
+
+            DateTime startDate = DateTime.Today.AddMonths(-3);
+            DateTime endDate = DateTime.Today;
+            string url = $"{UrlGetFileCounts}?startDate={startDate.ToString(DateFormat)}&endDate={endDate.ToString(DateFormat)}";
+
+            ControllerTestHelper.ExecuteSuccess(url, HttpMethod.Get, null, roles, configureServices);
+
+            orchestrator.Received(1).Execute(startDate, endDate);
+        }
+
+        [Test]
+        public void FileCounts_ExecuteUnauthorised()
+        {
+            IReportFileCountsOrchestrator orchestrator = Substitute.For<IReportFileCountsOrchestrator>();
+            var configureServices = ControllerTestHelper.CreateConfiguration<IReportFileCountsOrchestrator>(orchestrator);
+
+            string url = $"{UrlGetFileCounts}?startDate={DateTime.Today.AddMonths(-3).ToString(DateFormat)}&endDate={DateTime.Today.ToString(DateFormat)}";
+
+            ControllerTestHelper.ExecuteUnauthorised(url, HttpMethod.Get, null, configureServices);
+
+            orchestrator.DidNotReceive().Execute(Arg.Any<DateTime>(), Arg.Any<DateTime>());
+        }
+
+        [TestCase(UserRoles.Admin, UserRoles.User)]
+        public void FileCounts_CheckAllRoles(params string[] authorisedRoles)
+        {
+            IReportFileCountsOrchestrator orchestrator = Substitute.For<IReportFileCountsOrchestrator>();
+
+            string url = $"{UrlGetFileCounts}?startDate={DateTime.Today.AddMonths(-3).ToString(DateFormat)}&endDate={DateTime.Today.ToString(DateFormat)}";
+
+            ControllerTestHelper.CheckAllRoles<IReportFileCountsOrchestrator>(orchestrator, url, HttpMethod.Get, null, authorisedRoles);
+        }
+
+        #endregion
+
     }
 }

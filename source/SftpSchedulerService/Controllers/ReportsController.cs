@@ -19,5 +19,11 @@ namespace SftpSchedulerService.Controllers
             return this.View();
         }
 
+        [HttpGet("reports/filecounts")]
+        public ViewResult FileCounts()
+        {
+            return this.View();
+        }
+
     }
 }

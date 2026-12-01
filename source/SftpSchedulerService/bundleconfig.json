@@ -124,5 +124,11 @@
     "inputFiles": [
       "wwwroot/js/pages/reports/failingjobs.js"
     ]
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/reports/filecounts.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/reports/filecounts.js"
+    ]
   }
 ]

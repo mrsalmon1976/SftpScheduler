@@ -214,6 +214,49 @@ namespace SftpScheduler.BLL.Tests.Repositories
 
         #endregion
 
+        #region GetFileCountsByJobBetweenAsync Tests
+
+        [Test]
+        public void GetFileCountsByJobBetweenAsync_Integration_CountsFilesPerJobWithinRange()
+        {
+            using (DbIntegrationTestHelper dbIntegrationTestHelper = new DbIntegrationTestHelper())
+            {
+                dbIntegrationTestHelper.CreateDatabase();
+
+                using (IDbContext dbContext = dbIntegrationTestHelper.DbContextFactory.GetDefaultDbContext())
+                {
+                    HostEntity hostEntity = dbIntegrationTestHelper.CreateHostEntity(dbContext);
+
+                    JobEntity job1 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity job2 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity jobOutsideRange = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+
+                    DateTime rangeStart = new DateTime(2025, 3, 1);
+                    DateTime rangeEnd = new DateTime(2025, 3, 31).AddDays(1).AddTicks(-1);
+
+                    // boundaries are inclusive
+                    InsertJobFileLog(dbContext, job1.Id, "job1-start.txt", rangeStart);
+                    InsertJobFileLog(dbContext, job1.Id, "job1-middle.txt", new DateTime(2025, 3, 15, 10, 0, 0));
+                    InsertJobFileLog(dbContext, job1.Id, "job1-end.txt", new DateTime(2025, 3, 31, 23, 59, 59));
+                    InsertJobFileLog(dbContext, job2.Id, "job2.txt", new DateTime(2025, 3, 10));
+                    // just outside the range on either side
+                    InsertJobFileLog(dbContext, job1.Id, "job1-before.txt", rangeStart.AddSeconds(-1));
+                    InsertJobFileLog(dbContext, job2.Id, "job2-after.txt", new DateTime(2025, 4, 1));
+                    InsertJobFileLog(dbContext, jobOutsideRange.Id, "outside.txt", new DateTime(2025, 1, 1));
+
+                    JobFileLogRepository jobLogRepo = new JobFileLogRepository();
+                    JobFileCountEntity[] result = jobLogRepo.GetFileCountsByJobBetweenAsync(dbContext, rangeStart, rangeEnd).Result.ToArray();
+
+                    Assert.That(result.Length, Is.EqualTo(2));
+                    Assert.That(result.Single(x => x.JobId == job1.Id).FileCount, Is.EqualTo(3));
+                    Assert.That(result.Single(x => x.JobId == job2.Id).FileCount, Is.EqualTo(1));
+                }
+            }
+        }
+
+        #endregion
+
         private static JobFileLogEntity InsertJobFileLog(IDbContext dbContext, int jobId, string fileName, DateTime startDate)
         {
             JobFileLogEntity jobFileLog = new JobFileLogEntity { JobId = jobId, FileName = fileName, FileLength = 100, StartDate = startDate, EndDate = startDate.AddSeconds(1) };
