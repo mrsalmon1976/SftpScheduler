@@ -14,7 +14,7 @@ namespace SftpSchedulerService.Mapping
                 Host = hostEntity.Host,
                 Port = hostEntity.Port ?? 0,
                 UserName = hostEntity.Username,
-                Password = hostEntity.Password,
+                // Password is deliberately not mapped - it must never be returned to the client
                 KeyFingerprint = hostEntity.KeyFingerprint,
                 Protocol = hostEntity.Protocol,
                 FtpsMode = hostEntity.FtpsMode,

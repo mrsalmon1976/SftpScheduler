@@ -9,10 +9,49 @@
             scanDialogText: '',
             isScanError: false,
             keyFingerprints: [],
-            submitButtonText: 'Create Host'
+            submitButtonText: 'Create Host',
+            isPasswordLoading: false,
+            revealedPassword: '',
+            passwordSecondsRemaining: 0,
+            passwordTimer: null
         }
     },
     methods: {
+        async showPassword() {
+            this.isPasswordLoading = true;
+            try {
+                let result = await axios.get('/api/hosts/' + this.host.hashId + '/password');
+                this.revealedPassword = result.data.password || '';
+            }
+            catch (err) {
+                UiHelpers.showErrorToast('Error', '', err.message);
+                return;
+            }
+            finally {
+                this.isPasswordLoading = false;
+            }
+
+            this.passwordSecondsRemaining = 15;
+            this.clearPasswordTimer();
+            this.passwordTimer = setInterval(() => {
+                this.passwordSecondsRemaining--;
+                if (this.passwordSecondsRemaining <= 0) {
+                    $('#modal-show-password').modal('hide');
+                }
+            }, 1000);
+            $('#modal-show-password').modal('show');
+        },
+        clearPasswordTimer() {
+            if (this.passwordTimer) {
+                clearInterval(this.passwordTimer);
+                this.passwordTimer = null;
+            }
+        },
+        onPasswordModalHidden() {
+            this.clearPasswordTimer();
+            this.revealedPassword = '';
+            this.passwordSecondsRemaining = 0;
+        },
         formatDateTime(dt) {
             return UiHelpers.formatDateTime(dt);
         },
@@ -121,6 +160,7 @@
         }
     },
     mounted: function () {
+        $('#modal-show-password').on('hidden.bs.modal', () => this.onPasswordModalHidden());
         this.host.hashId = this.$el.parentElement.getAttribute('data-host-id');
         if (this.host.hashId != '') {
             this.isEdit = true;

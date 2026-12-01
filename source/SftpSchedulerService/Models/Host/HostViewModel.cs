@@ -1,5 +1,6 @@
 ﻿using SftpScheduler.BLL.Data;
 using SftpSchedulerService.Utilities;
+using System.Text.Json.Serialization;
 
 namespace SftpSchedulerService.Models.Host
 {
@@ -35,6 +36,10 @@ namespace SftpSchedulerService.Models.Host
 
         public string? UserName { get; set; }
 
+        /// <summary>
+        /// Input only (create/update). Never populated on responses, and omitted from serialized output when null.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Password { get; set; }
 
         public string KeyFingerprint { get; set; }

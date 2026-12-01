@@ -20,7 +20,7 @@ namespace SftpSchedulerService.Tests.Mapping
             Assert.That(result.Host, Is.EqualTo(hostEntity.Host));
             Assert.That(result.Port, Is.EqualTo(hostEntity.Port));
             Assert.That(result.UserName, Is.EqualTo(hostEntity.Username));
-            Assert.That(result.Password, Is.EqualTo(hostEntity.Password));
+            Assert.That(result.Password, Is.Null, "Password must never be mapped to the view model");
             Assert.That(result.KeyFingerprint, Is.EqualTo(hostEntity.KeyFingerprint));
             Assert.That(result.Protocol, Is.EqualTo(hostEntity.Protocol));
             Assert.That(result.FtpsMode, Is.EqualTo(hostEntity.FtpsMode));

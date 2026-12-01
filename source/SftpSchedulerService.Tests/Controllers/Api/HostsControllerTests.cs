@@ -26,6 +26,54 @@ namespace SftpSchedulerService.Tests.Controllers.Api
 
         const string UrlAuditLogs = "/api/hosts/{0}/auditlogs";
 
+        const string UrlPassword = "/api/hosts/{0}/password";
+
+        #region GetPassword Tests
+
+        [Test]
+        public void GetPassword_ExecuteSuccess()
+        {
+            // setup
+            string hashId = UrlUtils.Encode(Faker.RandomNumber.Next(1, 100));
+            string url = String.Format(UrlPassword, hashId);
+            string[] roles = { UserRoles.Admin };
+            IHostPasswordFetchOrchestrator orchestrator = Substitute.For<IHostPasswordFetchOrchestrator>();
+            var configureServices = ControllerTestHelper.CreateConfiguration<IHostPasswordFetchOrchestrator>(orchestrator);
+
+            // execute
+            ControllerTestHelper.ExecuteSuccess(url, HttpMethod.Get, null, roles, configureServices);
+
+            // assert
+            orchestrator.Received(1).Execute(hashId, Arg.Any<string>());
+        }
+
+        [Test]
+        public void GetPassword_ExecuteUnauthorised()
+        {
+            // setup
+            string hashId = UrlUtils.Encode(1);
+            string url = String.Format(UrlPassword, hashId);
+            IHostPasswordFetchOrchestrator orchestrator = Substitute.For<IHostPasswordFetchOrchestrator>();
+            var configureServices = ControllerTestHelper.CreateConfiguration<IHostPasswordFetchOrchestrator>(orchestrator);
+
+            // execute
+            ControllerTestHelper.ExecuteUnauthorised(url, HttpMethod.Get, null, configureServices);
+
+            // assert
+            orchestrator.DidNotReceive().Execute(Arg.Any<string>(), Arg.Any<string>());
+        }
+
+        [TestCase(UserRoles.Admin)]
+        public void GetPassword_CheckAllRoles(params string[] authorisedRoles)
+        {
+            string hashId = UrlUtils.Encode(1);
+            string url = String.Format(UrlPassword, hashId);
+            IHostPasswordFetchOrchestrator orchestrator = Substitute.For<IHostPasswordFetchOrchestrator>();
+            ControllerTestHelper.CheckAllRoles<IHostPasswordFetchOrchestrator>(orchestrator, url, HttpMethod.Get, null, authorisedRoles);
+        }
+
+        #endregion
+
         #region Get Tests
 
         [Test]

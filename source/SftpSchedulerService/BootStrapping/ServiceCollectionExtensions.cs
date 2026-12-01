@@ -149,6 +149,7 @@ namespace SftpSchedulerService.BootStrapping
             services.AddScoped<IHostDeleteOneOrchestrator, HostDeleteOneOrchestrator>();
             services.AddScoped<IHostFetchAllOrchestrator, HostFetchAllOrchestrator>();
             services.AddScoped<IHostFetchOneOrchestrator, HostFetchOneOrchestrator>();
+            services.AddScoped<IHostPasswordFetchOrchestrator, HostPasswordFetchOrchestrator>();
             services.AddScoped<IHostFingerprintScanOrchestrator, HostFingerprintScanOrchestrator>();
             services.AddScoped<IHostUpdateOrchestrator, HostUpdateOrchestrator>();
 

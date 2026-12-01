@@ -20,6 +20,7 @@ namespace SftpSchedulerService.Controllers.Api
         private readonly IHostFetchOneOrchestrator _hostFetchOneOrchestrator;
         private readonly IHostUpdateOrchestrator _hostUpdateOrchestrator;
         private readonly IHostAuditLogFetchAllOrchestrator _hostAuditLogFetchAllOrchestrator;
+        private readonly IHostPasswordFetchOrchestrator _hostPasswordFetchOrchestrator;
 
         public HostsController(IHostCreateOrchestrator hostCreateOrchestrator
             , IHostFetchAllOrchestrator hostFetchAllOrchestrator
@@ -28,6 +29,7 @@ namespace SftpSchedulerService.Controllers.Api
             , IHostFetchOneOrchestrator hostFetchOneOrchestrator
             , IHostUpdateOrchestrator hostUpdateOrchestrator
             , IHostAuditLogFetchAllOrchestrator hostAuditLogFetchAllOrchestrator
+            , IHostPasswordFetchOrchestrator hostPasswordFetchOrchestrator
             )
         {
             _hostCreateOrchestrator = hostCreateOrchestrator;
@@ -37,6 +39,7 @@ namespace SftpSchedulerService.Controllers.Api
             _hostFetchOneOrchestrator = hostFetchOneOrchestrator;
             _hostUpdateOrchestrator = hostUpdateOrchestrator;
             _hostAuditLogFetchAllOrchestrator = hostAuditLogFetchAllOrchestrator;
+            _hostPasswordFetchOrchestrator = hostPasswordFetchOrchestrator;
         }
 
         [HttpGet]
@@ -88,6 +91,14 @@ namespace SftpSchedulerService.Controllers.Api
         public async Task<IActionResult> GetAuditLogs([FromRoute] string id)
         {
             return await _hostAuditLogFetchAllOrchestrator.Execute(id);
+        }
+
+        [Authorize(Roles = UserRoles.Admin)]
+        [HttpGet]
+        [Route("{id}/password")]
+        public async Task<IActionResult> GetPassword([FromRoute] string id)
+        {
+            return await _hostPasswordFetchOrchestrator.Execute(id, User.Identity!.Name!);
         }
 
 
