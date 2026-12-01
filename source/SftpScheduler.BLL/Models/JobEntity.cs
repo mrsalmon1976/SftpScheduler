@@ -90,6 +90,12 @@ namespace SftpScheduler.BLL.Models
         /// </summary>
         public string? IgnoreFileMasks { get; set; }
 
+        /// <summary>
+        /// When true, files in sub-folders of the source folder are also transferred, with the folder structure recreated
+        /// (and created if it does not exist) in the destination: the local path for downloads, the remote path for uploads.
+        /// </summary>
+        public bool Recursive { get; set; }
+
 
         public virtual IEnumerable<string> LocalCopyPathsAsEnumerable()
         {

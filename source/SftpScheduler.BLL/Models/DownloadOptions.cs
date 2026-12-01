@@ -39,5 +39,10 @@ namespace SftpScheduler.BLL.Models
         /// Remote files matching any of these masks are ignored (not downloaded).
         /// </summary>
         public List<string> IgnoreFileMasks { get; private set; }
+
+        /// <summary>
+        /// When true, files in remote sub-folders are also downloaded, into matching (created if missing) local sub-folders.
+        /// </summary>
+        public bool Recursive { get; set; }
     }
 }

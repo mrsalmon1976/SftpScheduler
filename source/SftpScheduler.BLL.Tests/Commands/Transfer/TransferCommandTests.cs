@@ -31,7 +31,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 
             IFileTransferService fileTransferService = Substitute.For<IFileTransferService>();
             IEnumerable<string>? masksReceived = null;
-            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Do<IEnumerable<string>>(x => masksReceived = x)).Returns(Array.Empty<string>());
+            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Do<IEnumerable<string>>(x => masksReceived = x), Arg.Any<bool>(), Arg.Any<string?>()).Returns(Array.Empty<string>());
 
             JobEntity jobEntity = new SubstituteBuilder<JobEntity>()
                 .WithRandomProperties()
@@ -45,10 +45,36 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             ITransferCommand transferCommand = CreateTransferCommand(sessionWrapperFactory, fileTransferService, jobRepo);
             transferCommand.Execute(dbContext, jobId);
 
-            fileTransferService.Received(1).UploadFilesAvailable(jobEntity.LocalPath, Arg.Any<IEnumerable<string>>());
+            fileTransferService.Received(1).UploadFilesAvailable(jobEntity.LocalPath, Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<string?>());
             Assert.That(masksReceived, Is.EqualTo(new[] { "*.filepart", "*.tmp", "*.part" }));
             // no files available, so no connection should be made
             sessionWrapperFactory.DidNotReceive().CreateSession(Arg.Any<HostEntity>());
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Execute_UploadJob_RecursiveAndArchivePathPassedToUploadFilesAvailable(bool recursive)
+        {
+            int jobId = Faker.RandomNumber.Next(1000);
+            ISessionWrapperFactory sessionWrapperFactory = Substitute.For<ISessionWrapperFactory>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            IFileTransferService fileTransferService = Substitute.For<IFileTransferService>();
+            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<string?>()).Returns(Array.Empty<string>());
+
+            JobEntity jobEntity = new SubstituteBuilder<JobEntity>()
+                .WithRandomProperties()
+                .WithProperty(x => x.Id, jobId)
+                .WithProperty(x => x.Type, JobType.Upload)
+                .WithProperty(x => x.Recursive, recursive)
+                .Build();
+            JobRepository jobRepo = Substitute.For<JobRepository>();
+            jobRepo.GetByIdAsync(dbContext, jobId).Returns(Task.FromResult(jobEntity));
+
+            ITransferCommand transferCommand = CreateTransferCommand(sessionWrapperFactory, fileTransferService, jobRepo);
+            transferCommand.Execute(dbContext, jobId);
+
+            fileTransferService.Received(1).UploadFilesAvailable(jobEntity.LocalPath, Arg.Any<IEnumerable<string>>(), recursive, jobEntity.LocalArchivePath);
         }
 
         [Test]
@@ -62,7 +88,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 
             IFileTransferService fileTransferService = Substitute.For<IFileTransferService>();
             string[] availableFiles = { "C:\\Temp\\1.zip" };
-            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>()).Returns(availableFiles);
+            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<string?>()).Returns(availableFiles);
 
             JobEntity jobEntity = new SubstituteBuilder<JobEntity>()
                 .WithRandomProperties()
@@ -99,7 +125,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 
             IFileTransferService fileTransferService = Substitute.For<IFileTransferService>();
             string[] availableFiles = { "C:\\Temp\\1.zip" };
-            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>()).Returns(availableFiles);
+            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<string?>()).Returns(availableFiles);
 
             fileTransferService.When(x => x.UploadFiles(Arg.Any<ISessionWrapper>(), Arg.Any<IDbContext>(), Arg.Any<UploadOptions>())).Throw<Exception>();
 
@@ -161,6 +187,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             Assert.That(optionsReceived.FileMask, Is.EqualTo(jobEntity.FileMask));
             Assert.That(optionsReceived.TransferMode, Is.EqualTo(jobEntity.TransferMode));
             Assert.That(optionsReceived.IgnoreFileMasks, Is.EquivalentTo(IgnoreFileMaskUtils.Parse(jobEntity.IgnoreFileMasks)));
+            Assert.That(optionsReceived.Recursive, Is.EqualTo(jobEntity.Recursive));
         }
 
         [Test]
@@ -182,7 +209,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 
             IFileTransferService fileTransferService = Substitute.For<IFileTransferService>();
             string[] availableFiles =  { "C:\\Temp\\1.zip" };
-            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>()).Returns(availableFiles);
+            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<string?>()).Returns(availableFiles);
 
             UploadOptions? optionsReceived = null;
             fileTransferService.When(x => x.UploadFiles(sessionWrapper, dbContext, Arg.Any<UploadOptions>())).Do(ci =>
@@ -206,6 +233,8 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             Assert.That(optionsReceived.CompressionMode, Is.EqualTo(jobEntity.CompressionMode));
             Assert.That(optionsReceived.LocalArchivePath, Is.EqualTo(jobEntity.LocalArchivePath));
             Assert.That(optionsReceived.LocalPrefix, Is.EqualTo(jobEntity.LocalPrefix));
+            Assert.That(optionsReceived.LocalPath, Is.EqualTo(jobEntity.LocalPath));
+            Assert.That(optionsReceived.Recursive, Is.EqualTo(jobEntity.Recursive));
         }
 
         [Test]
@@ -217,7 +246,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             IDbContext dbContext = Substitute.For<IDbContext>();
 
             IFileTransferService fileTransferService = Substitute.For<IFileTransferService>();
-            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>()).Returns(new string[] { "C:\\Temp\\1.zip" });
+            fileTransferService.UploadFilesAvailable(Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<string?>()).Returns(new string[] { "C:\\Temp\\1.zip" });
 
             int jobId = Faker.RandomNumber.Next();
             JobEntity jobEntity = new SubstituteBuilder<JobEntity>()

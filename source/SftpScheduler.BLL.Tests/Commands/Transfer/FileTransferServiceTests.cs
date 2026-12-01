@@ -334,7 +334,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             directoryWrap.EnumerateFiles(localPath).Returns(files);
 
             IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: directoryWrap);
-            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>());
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>(), false, null);
 
             Assert.That(availableFiles.Count(), Is.EqualTo(0));
         }
@@ -351,7 +351,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             directoryWrap.EnumerateFiles(localPath).Returns(files);
 
             IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: directoryWrap);
-            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>());
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>(), false, null);
 
             Assert.That(availableFiles.Count(), Is.EqualTo(fileCount));
         }
@@ -368,7 +368,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             ILogger<FileTransferService> logger = Substitute.For<ILogger<FileTransferService>>();
 
             IFileTransferService fileTransferService = CreateFileTransferService(logger: logger, directoryWrap: directoryWrap);
-            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, new[] { "*.filepart", "*.tmp" });
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, new[] { "*.filepart", "*.tmp" }, false, null);
 
             Assert.That(availableFiles, Is.EqualTo(new[] { "C:\\Temp\\report.csv", "C:\\Temp\\data.zip" }));
             var ignoreLogs = logger.ReceivedCalls()
@@ -395,7 +395,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             directoryWrap.EnumerateFiles(localPath).Returns(allFiles);
 
             IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: directoryWrap);
-            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>());
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable(localPath, Array.Empty<string>(), false, null);
 
             Assert.That(newFiles.Count, Is.EqualTo(availableFiles.Count()));
             foreach (string file in newFiles)
@@ -416,7 +416,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             List<string> newFiles = CreateLocalFileList(Faker.RandomNumber.Next(6, 9), false);
 
             ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
             string localPath = AppDomain.CurrentDomain.BaseDirectory;
             string remotePath = $"/{Path.GetRandomFileName()}/";
 
@@ -450,7 +450,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             string localPath = newFiles[0];
 
             ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
 
             IDbContext dbContext = Substitute.For<IDbContext>();
 
@@ -480,7 +480,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             string localPath = newFiles[0];
 
             ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
 
             IDbContext dbContext = Substitute.For<IDbContext>();
 
@@ -498,7 +498,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             fileTransferService.UploadFiles(sessionWrapper, dbContext, options);
 
             // assert
-            sessionWrapper.Received(1).PutFiles(compressedFileInfo.CompressedFilePath!, options);
+            sessionWrapper.Received(1).PutFiles(compressedFileInfo.CompressedFilePath!, Arg.Any<string>(), options);
         }
 
         [Test]
@@ -509,7 +509,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             string localPath = newFiles[0];
 
             ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
 
             IDbContext dbContext = Substitute.For<IDbContext>();
 
@@ -530,7 +530,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             fileTransferService.UploadFiles(sessionWrapper, dbContext, options);
 
             // assert
-            sessionWrapper.Received(1).PutFiles(localPath, options);
+            sessionWrapper.Received(1).PutFiles(localPath, Arg.Any<string>(), options);
         }
 
 
@@ -543,7 +543,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             string localFileExt = Path.GetExtension(localFileName);
 
             ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
             string localPath = AppDomain.CurrentDomain.BaseDirectory;
             string remotePath = $"/{Path.GetRandomFileName()}/";
 
@@ -583,7 +583,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             string localFileExt = Path.GetExtension(localFileName);
 
             ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
             string localPath = AppDomain.CurrentDomain.BaseDirectory;
             string remotePath = $"/{Path.GetRandomFileName()}/";
 
@@ -626,7 +626,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             string localFileExt = Path.GetExtension(localFileName);
 
             ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
             string localPath = AppDomain.CurrentDomain.BaseDirectory;
             string remotePath = $"/{Path.GetRandomFileName()}/";
 
@@ -673,7 +673,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             string localArchivePath = "C:\\Temp";
 
             ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
             string localPath = AppDomain.CurrentDomain.BaseDirectory;
             string remotePath = $"/{Path.GetRandomFileName()}/";
 
@@ -716,7 +716,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 
             IDbContext dbContext = new SubstituteBuilder<IDbContext>().Build();
             ISessionWrapper sessionWrapper = new SubstituteBuilder<ISessionWrapper>().Build();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(0);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(0);
             ICreateJobFileLogCommand createJobFileLogCommand = Substitute.For<ICreateJobFileLogCommand>();
 
             UploadOptions options = new SubstituteBuilder<UploadOptions>()
@@ -731,7 +731,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             fileTransferService.UploadFiles(sessionWrapper, dbContext, options);
 
             // assert
-            sessionWrapper.Received(1).PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>());
+            sessionWrapper.Received(1).PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>());
             createJobFileLogCommand.DidNotReceive().ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<JobFileLogEntity>());
 
         }
@@ -748,7 +748,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 			IDbContext dbContext = Substitute.For<IDbContext>();
 
             ISessionWrapper sessionWrapper = new SubstituteBuilder<ISessionWrapper>().Build();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
 
             IUploadCompressionService uploadCompressionService = CreatePreparedUploadCompressionService();
 
@@ -817,10 +817,10 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 			fileTransferService.UploadFiles(sessionWrapper, dbContext, options);
 
             // assert
-            sessionWrapper.Received(newFiles.Count).PutFiles(Arg.Any<string>(), options);
+            sessionWrapper.Received(newFiles.Count).PutFiles(Arg.Any<string>(), Arg.Any<string>(), options);
             foreach (string file in newFiles)
             {
-                sessionWrapper.Received(1).PutFiles(file, options);
+                sessionWrapper.Received(1).PutFiles(file, Arg.Any<string>(), options);
             }
         }
 
@@ -844,7 +844,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             fileTransferService.UploadFiles(sessionWrapper, dbContext, options);
 
             // assert
-            sessionWrapper.Received(newFiles.Count).PutFiles(Arg.Any<string>(), options);
+            sessionWrapper.Received(newFiles.Count).PutFiles(Arg.Any<string>(), Arg.Any<string>(), options);
         }
 
 
@@ -854,7 +854,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 			List<string> newFiles = CreateLocalFileList(Faker.RandomNumber.Next(6, 9), false);
 
 			ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
-            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
 
             IDbContext dbContext = Substitute.For<IDbContext>();    
 			string localPath = AppDomain.CurrentDomain.BaseDirectory;
@@ -880,7 +880,228 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
 		}
 		#endregion
 
+        #region Recursive Tests
+
+        [Test]
+        public void DownloadFiles_NotRecursive_SubFoldersNotListed()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: true);
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            var subFolder = CreateRemoteItem(options.RemotePath, "sub", true);
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(new[] { CreateRemoteItem(options.RemotePath, "a.txt", false), subFolder });
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+            IDirectoryUtility dirUtility = Substitute.For<IDirectoryUtility>();
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: dirUtility);
+            fileTransferService.DownloadFiles(sessionWrapper, Substitute.For<IDbContext>(), options);
+
+            // assert
+            sessionWrapper.DidNotReceive().ListDirectory(subFolder.FullName);
+            sessionWrapper.Received(1).GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>());
+            dirUtility.DidNotReceive().EnsureExists(Arg.Any<string>());
+        }
+
+        [Test]
+        public void DownloadFiles_Recursive_FilesInSubFoldersDownloadedToMatchingLocalFolders()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(remotePath: "/Test/", localPath: "C:\\Temp", deleteAfterDownload: true);
+            options.Recursive = true;
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            sessionWrapper.ListDirectory("/Test/").Returns(new[] { CreateRemoteItem("/Test/", "a.txt", false), CreateRemoteItem("/Test/", "sub", true) });
+            sessionWrapper.ListDirectory("/Test/sub").Returns(new[] { CreateRemoteItem("/Test/sub", "b.txt", false), CreateRemoteItem("/Test/sub", "deep", true) });
+            sessionWrapper.ListDirectory("/Test/sub/deep").Returns(new[] { CreateRemoteItem("/Test/sub/deep", "c.txt", false) });
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            IDirectoryUtility dirUtility = Substitute.For<IDirectoryUtility>();
+            ICreateJobFileLogCommand createJobFileLogCommand = Substitute.For<ICreateJobFileLogCommand>();
+            List<string> loggedFileNames = new List<string>();
+            createJobFileLogCommand.When(x => x.ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<JobFileLogEntity>())).Do(ci => loggedFileNames.Add(ci.ArgAt<JobFileLogEntity>(1).FileName));
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(createJobFileLogCommand: createJobFileLogCommand, directoryWrap: dirUtility);
+            fileTransferService.DownloadFiles(sessionWrapper, Substitute.For<IDbContext>(), options);
+
+            // assert
+            sessionWrapper.Received(3).GetFiles(Arg.Any<string>(), Arg.Any<string>(), options);
+            sessionWrapper.Received(1).GetFiles("/Test/a.txt", "C:\\Temp\\a.txt", options);
+            sessionWrapper.Received(1).GetFiles("/Test/sub/b.txt", "C:\\Temp\\sub\\b.txt", options);
+            sessionWrapper.Received(1).GetFiles("/Test/sub/deep/c.txt", "C:\\Temp\\sub\\deep\\c.txt", options);
+            dirUtility.Received(1).EnsureExists("C:\\Temp\\sub");
+            dirUtility.Received(1).EnsureExists("C:\\Temp\\sub\\deep");
+            dirUtility.DidNotReceive().EnsureExists("C:\\Temp");
+            Assert.That(loggedFileNames, Is.EquivalentTo(new[] { "a.txt", "sub/b.txt", "sub/deep/c.txt" }));
+        }
+
+        [Test]
+        public void DownloadFiles_RecursiveWithArchive_ArchivesIntoMatchingRemoteFolderAndSkipsArchiveFolder()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(remotePath: "/Test/", deleteAfterDownload: false, remoteArchivePath: "/Test/Archive/");
+            options.Recursive = true;
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            sessionWrapper.ListDirectory("/Test/").Returns(new[] { CreateRemoteItem("/Test/", "Archive", true), CreateRemoteItem("/Test/", "sub", true) });
+            sessionWrapper.ListDirectory("/Test/sub").Returns(new[] { CreateRemoteItem("/Test/sub", "b.txt", false) });
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+            sessionWrapper.GetUniquePath(Arg.Any<string>(), Arg.Any<string>()).Returns(ci => ci.ArgAt<string>(0) + ci.ArgAt<string>(1));
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService();
+            fileTransferService.DownloadFiles(sessionWrapper, Substitute.For<IDbContext>(), options);
+
+            // assert
+            sessionWrapper.DidNotReceive().ListDirectory("/Test/Archive");
+            sessionWrapper.Received(1).EnsureDirectoryExists("/Test/Archive/sub/");
+            sessionWrapper.Received(1).GetUniquePath("/Test/Archive/sub/", "b.txt");
+            sessionWrapper.Received(1).MoveFile("/Test/sub/b.txt", "/Test/Archive/sub/b.txt");
+        }
+
+        [Test]
+        public void DownloadFiles_RecursiveWithLocalCopies_CopiesIntoMatchingSubFolders()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(remotePath: "/Test/", localPath: "C:\\Temp", deleteAfterDownload: true);
+            options.Recursive = true;
+            options.LocalCopyPaths.Add("D:\\Copy");
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            sessionWrapper.ListDirectory("/Test/").Returns(new[] { CreateRemoteItem("/Test/", "sub", true) });
+            sessionWrapper.ListDirectory("/Test/sub").Returns(new[] { CreateRemoteItem("/Test/sub", "b.txt", false) });
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            IDirectoryUtility dirUtility = Substitute.For<IDirectoryUtility>();
+            IFileUtility fileWrap = Substitute.For<IFileUtility>();
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: dirUtility, fileWrap: fileWrap);
+            fileTransferService.DownloadFiles(sessionWrapper, Substitute.For<IDbContext>(), options);
+
+            // assert
+            dirUtility.Received(1).EnsureExists("D:\\Copy\\sub");
+            fileWrap.Received(1).Copy("C:\\Temp\\sub\\b.txt", "D:\\Copy\\sub\\b.txt");
+        }
+
+        [Test]
+        public void UploadFilesAvailable_NotRecursive_DoesNotEnumerateRecursively()
+        {
+            IDirectoryUtility directoryWrap = Substitute.For<IDirectoryUtility>();
+            directoryWrap.EnumerateFiles("C:\\Temp\\Out").Returns(new[] { "C:\\Temp\\Out\\a.txt" });
+
+            IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: directoryWrap);
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable("C:\\Temp\\Out", Array.Empty<string>(), false, null);
+
+            Assert.That(availableFiles, Is.EqualTo(new[] { "C:\\Temp\\Out\\a.txt" }));
+            directoryWrap.DidNotReceive().EnumerateFilesRecursive(Arg.Any<string>());
+        }
+
+        [Test]
+        public void UploadFilesAvailable_Recursive_EnumeratesRecursivelyAndExcludesArchiveFolder()
+        {
+            string[] files = {
+                "C:\\Temp\\Out\\a.txt",
+                "C:\\Temp\\Out\\sub\\b.txt",
+                "C:\\Temp\\Out\\sub\\b.uploaded.txt",
+                "C:\\Temp\\Out\\Archive\\old.txt",
+                "C:\\Temp\\Out\\Archive\\sub\\older.txt",
+                "C:\\Temp\\Out\\ArchiveNot\\keep.txt",
+            };
+            IDirectoryUtility directoryWrap = Substitute.For<IDirectoryUtility>();
+            directoryWrap.EnumerateFilesRecursive("C:\\Temp\\Out").Returns(files);
+
+            IFileTransferService fileTransferService = CreateFileTransferService(directoryWrap: directoryWrap);
+            IEnumerable<string> availableFiles = fileTransferService.UploadFilesAvailable("C:\\Temp\\Out", Array.Empty<string>(), true, "C:\\Temp\\Out\\Archive\\");
+
+            Assert.That(availableFiles, Is.EqualTo(new[] { "C:\\Temp\\Out\\a.txt", "C:\\Temp\\Out\\sub\\b.txt", "C:\\Temp\\Out\\ArchiveNot\\keep.txt" }));
+            directoryWrap.DidNotReceive().EnumerateFiles(Arg.Any<string>());
+        }
+
+        [Test]
+        public void UploadFiles_Recursive_UploadsToMatchingRemoteFolderAndCreatesIt()
+        {
+            // setup
+            UploadOptions options = new UploadOptions() { LocalPath = "C:\\Temp\\Out", RemotePath = "/In/", Recursive = true };
+            options.LocalFilePaths.AddRange(new[] { "C:\\Temp\\Out\\a.txt", "C:\\Temp\\Out\\sub\\deep\\b.txt", "C:\\Temp\\Out\\sub\\deep\\c.txt" });
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+
+            ICreateJobFileLogCommand createJobFileLogCommand = Substitute.For<ICreateJobFileLogCommand>();
+            List<string> loggedFileNames = new List<string>();
+            createJobFileLogCommand.When(x => x.ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<JobFileLogEntity>())).Do(ci => loggedFileNames.Add(ci.ArgAt<JobFileLogEntity>(1).FileName));
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(createJobFileLogCommand: createJobFileLogCommand, uploadCompressionService: CreatePreparedUploadCompressionService());
+            fileTransferService.UploadFiles(sessionWrapper, Substitute.For<IDbContext>(), options);
+
+            // assert
+            sessionWrapper.Received(1).PutFiles("C:\\Temp\\Out\\a.txt", "/In/", options);
+            sessionWrapper.Received(1).PutFiles("C:\\Temp\\Out\\sub\\deep\\b.txt", "/In/sub/deep/", options);
+            sessionWrapper.Received(1).PutFiles("C:\\Temp\\Out\\sub\\deep\\c.txt", "/In/sub/deep/", options);
+            // the remote folder is only checked/created once per run, and never for the root remote path
+            sessionWrapper.Received(1).EnsureDirectoryExists(Arg.Any<string>());
+            sessionWrapper.Received(1).EnsureDirectoryExists("/In/sub/deep/");
+            Assert.That(loggedFileNames, Is.EquivalentTo(new[] { "a.txt", "sub\\deep\\b.txt", "sub\\deep\\c.txt" }));
+        }
+
+        [Test]
+        public void UploadFiles_NotRecursive_UploadsToRemotePath()
+        {
+            // setup
+            UploadOptions options = new UploadOptions() { LocalPath = "C:\\Temp\\Out", RemotePath = "/In/", Recursive = false };
+            options.LocalFilePaths.AddRange(new[] { "C:\\Temp\\Out\\a.txt", "C:\\Temp\\Out\\sub\\b.txt" });
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(uploadCompressionService: CreatePreparedUploadCompressionService());
+            fileTransferService.UploadFiles(sessionWrapper, Substitute.For<IDbContext>(), options);
+
+            // assert
+            sessionWrapper.Received(2).PutFiles(Arg.Any<string>(), "/In/", options);
+            sessionWrapper.DidNotReceive().EnsureDirectoryExists(Arg.Any<string>());
+        }
+
+        [Test]
+        public void UploadFiles_RecursiveWithLocalArchive_MovesIntoMatchingArchiveSubFolder()
+        {
+            // setup
+            UploadOptions options = new UploadOptions() { LocalPath = "C:\\Temp\\Out", RemotePath = "/In/", Recursive = true, LocalArchivePath = "C:\\Archive" };
+            options.LocalFilePaths.Add("C:\\Temp\\Out\\sub\\b.txt");
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            sessionWrapper.PutFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<UploadOptions>()).Returns(1);
+            IDirectoryUtility dirUtility = Substitute.For<IDirectoryUtility>();
+            dirUtility.Exists("C:\\Archive").Returns(true);
+            IFileUtility fileWrap = Substitute.For<IFileUtility>();
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(uploadCompressionService: CreatePreparedUploadCompressionService(), directoryWrap: dirUtility, fileWrap: fileWrap);
+            fileTransferService.UploadFiles(sessionWrapper, Substitute.For<IDbContext>(), options);
+
+            // assert
+            dirUtility.Received(1).EnsureExists("C:\\Archive\\sub");
+            fileWrap.Received(1).Move("C:\\Temp\\Out\\sub\\b.txt", "C:\\Archive\\sub\\b.txt", false);
+        }
+
+        #endregion
+
 		#region Private Methods
+
+        private static SftpScheduler.BLL.Models.RemoteFileInfo CreateRemoteItem(string remoteFolder, string name, bool isDirectory)
+        {
+            return new SftpScheduler.BLL.Models.RemoteFileInfo
+            {
+                Name = name,
+                FullName = $"{remoteFolder.TrimEnd('/')}/{name}",
+                IsDirectory = isDirectory,
+                LastWriteTime = DateTime.UtcNow,
+            };
+        }
 
 		private DownloadOptions CreateDownloadOptions(int jobId = 0, string remotePath = "/Test/", string localPath = "C:\\Temp", bool deleteAfterDownload = false, string? remoteArchivePath = null, string? fileMask = null)
         {

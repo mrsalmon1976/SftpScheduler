@@ -49,7 +49,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
             // for upload jobs, check if there are any files first to avoid the overhead of a connection
             if (jobEntity.Type == JobType.Upload)
             {
-                filesToTransfer.AddRange(_fileTransferService.UploadFilesAvailable(jobEntity.LocalPath, IgnoreFileMaskUtils.Parse(jobEntity.IgnoreFileMasks)));
+                filesToTransfer.AddRange(_fileTransferService.UploadFilesAvailable(jobEntity.LocalPath, IgnoreFileMaskUtils.Parse(jobEntity.IgnoreFileMasks), jobEntity.Recursive, jobEntity.LocalArchivePath));
                 if (filesToTransfer.Count == 0)
                 {
                     _logger.LogInformation("No files available for upload for job {JobId}", jobId);
@@ -97,7 +97,8 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 DeleteAfterDownload = jobEntity.DeleteAfterDownload,
                 RemoteArchivePath = jobEntity.RemoteArchivePath,
                 FileMask = jobEntity.FileMask ?? String.Empty,
-                TransferMode = jobEntity.TransferMode
+                TransferMode = jobEntity.TransferMode,
+                Recursive = jobEntity.Recursive
             };
             options.LocalCopyPaths.AddRange((jobEntity.LocalCopyPaths ?? String.Empty).Split(';').Where(x => x.Length > 0));
             options.IgnoreFileMasks.AddRange(IgnoreFileMaskUtils.Parse(jobEntity.IgnoreFileMasks));
@@ -116,7 +117,9 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 TransferMode = jobEntity.TransferMode,
                 CompressionMode = jobEntity.CompressionMode,
                 LocalArchivePath = jobEntity.LocalArchivePath,
-                LocalPrefix = jobEntity.LocalPrefix
+                LocalPrefix = jobEntity.LocalPrefix,
+                LocalPath = jobEntity.LocalPath,
+                Recursive = jobEntity.Recursive
             };
             options.LocalFilePaths.AddRange(filesToTransfer);
             return options;

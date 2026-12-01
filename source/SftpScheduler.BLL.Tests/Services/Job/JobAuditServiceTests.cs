@@ -428,6 +428,7 @@ namespace SftpScheduler.BLL.Tests.Services.Job
                 .WithProperty(x => x.LocalArchivePath, Guid.NewGuid().ToString())
                 .WithProperty(x => x.LocalPrefix, Guid.NewGuid().ToString())
                 .WithProperty(x => x.IgnoreFileMasks, "*.old")
+                .WithProperty(x => x.Recursive, false)
                 .Build();
             JobEntity jobEntityNew = new SubstituteBuilder<JobEntity>()
                 .WithProperty(x => x.Name, Guid.NewGuid().ToString())
@@ -448,6 +449,7 @@ namespace SftpScheduler.BLL.Tests.Services.Job
                 .WithProperty(x => x.LocalArchivePath, Guid.NewGuid().ToString())
                 .WithProperty(x => x.LocalPrefix, Guid.NewGuid().ToString())
                 .WithProperty(x => x.IgnoreFileMasks, "*.new")
+                .WithProperty(x => x.Recursive, true)
                 .Build();
 
             // execute
@@ -455,7 +457,7 @@ namespace SftpScheduler.BLL.Tests.Services.Job
             var result = jobAuditService.CompareJobs(dbContext, jobEntityOld, jobEntityNew, userName).Result;
 
             // assert
-            Assert.That(result.Count(), Is.EqualTo(18));
+            Assert.That(result.Count(), Is.EqualTo(19));
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "Name"), jobEntityOld.Id, "Name", jobEntityOld.Name, jobEntityNew.Name);
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "Host"), jobEntityOld.Id, "Host", $"{hostEntityOld.Name}", $"{hostEntityNew.Name}");
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "JobType"), jobEntityOld.Id, "JobType", jobEntityOld.Type.ToString(), jobEntityNew.Type.ToString());
@@ -474,6 +476,7 @@ namespace SftpScheduler.BLL.Tests.Services.Job
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "LocalArchivePath"), jobEntityOld.Id, "LocalArchivePath", jobEntityOld.LocalArchivePath ?? String.Empty, jobEntityNew.LocalArchivePath ?? String.Empty);
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "LocalPrefix"), jobEntityOld.Id, "LocalPrefix", jobEntityOld.LocalPrefix ?? String.Empty, jobEntityNew.LocalPrefix ?? String.Empty);
             AssertAuditLogProperties(result.Single(x => x.PropertyName == "IgnoreFileMasks"), jobEntityOld.Id, "IgnoreFileMasks", "*.old", "*.new");
+            AssertAuditLogProperties(result.Single(x => x.PropertyName == "Recursive"), jobEntityOld.Id, "Recursive", "False", "True");
         }
 
 

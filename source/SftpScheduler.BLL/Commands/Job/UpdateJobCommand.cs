@@ -61,6 +61,7 @@ namespace SftpScheduler.BLL.Commands.Job
                 , LocalArchivePath = @LocalArchivePath
                 , LocalPrefix = @LocalPrefix
                 , IgnoreFileMasks = @IgnoreFileMasks
+                , Recursive = @Recursive
                 WHERE Id = @Id";
             await dbContext.ExecuteNonQueryAsync(sql, jobEntity);
 

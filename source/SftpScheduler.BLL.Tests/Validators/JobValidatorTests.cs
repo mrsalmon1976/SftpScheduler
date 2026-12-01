@@ -335,7 +335,7 @@ namespace SftpScheduler.BLL.Tests.Validators
 
             // assert
             Assert.That(validationResult.IsValid, Is.False);
-            Assert.That(validationResult.ErrorMessages.Count, Is.EqualTo(1));
+            Assert.That(validationResult.ErrorMessages.Count, Is.EqualTo(1), String.Join(" | ", validationResult.ErrorMessages));
             Assert.That(validationResult.ErrorMessages[0].Contains("Download job clashes with existing job", StringComparison.InvariantCultureIgnoreCase));
         }
 
@@ -408,7 +408,9 @@ namespace SftpScheduler.BLL.Tests.Validators
                 .WithProperty(x => x.Type, JobType.Upload)
                 .WithProperty(x => x.Schedule, "0 * 0 ? * * *")
                 .WithProperty(x => x.ScheduleInWords, "Every minute")
-                .WithProperty(x => x.LocalArchivePath, "");
+                .WithProperty(x => x.LocalArchivePath, "")
+                // random words can contain characters not allowed in a mask (e.g. "24/7"), which adds an unexpected validation error
+                .WithProperty(x => x.IgnoreFileMasks, SftpScheduler.BLL.Utility.IgnoreFileMaskUtils.DefaultIgnoreFileMasks);
 
         }
 

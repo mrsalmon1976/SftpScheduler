@@ -137,6 +137,20 @@
                                 <span v-if="!job.isRemotePathValid" class="invalid-feedback">Please provide a valid remote path</span>
                             </div>
                         </div>
+                        <div class="form-group row">
+                            <label for="job-recursive" class="col-sm-2 col-form-label">Recursive</label>
+                            <div class="col-sm-4">
+                                <div class="form-check">
+                                    <input type="checkbox" v-model="job.recursive" class="form-check-input" id="job-recursive" />
+                                </div><br />
+                            </div>
+                            <div class="col-sm-1">
+                                <a href="javascript:void(0);" data-toggle="tooltip"
+                                   title="When checked, files in sub-folders of the source folder (remote path for downloads, local path for uploads) are also transferred.  The folder structure is recreated in the destination folder, and any sub-folders that do not exist are created.  Archive and local copy paths follow the same structure.  An archive path within the source folder is excluded.  Off by default.">
+                                    <i class="fa fa-circle-question"></i>
+                                </a>
+                            </div>
+                        </div>
                         <div v-if="isDownloadVisible()">
                             <div class="form-group row">
                                 <label for="job-remote-delete" class="col-sm-2 col-form-label">Delete</label>

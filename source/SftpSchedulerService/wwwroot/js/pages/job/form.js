@@ -132,6 +132,7 @@
             this.job.preserveTimestamp = jobData.preserveTimestamp;
             this.job.transferMode = jobData.transferMode;
             this.job.ignoreFileMasks = (jobData.ignoreFileMasks || '');
+            this.job.recursive = (jobData.recursive === true);
 
             this.job.validate();
 

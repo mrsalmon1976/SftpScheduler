@@ -20,7 +20,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
 
         void UploadFiles(ISessionWrapper sessionWrapper, IDbContext dbContext, UploadOptions options);
 
-        IEnumerable<string> UploadFilesAvailable(string localPath, IEnumerable<string> ignoreFileMasks);
+        IEnumerable<string> UploadFilesAvailable(string localPath, IEnumerable<string> ignoreFileMasks, bool recursive, string? localArchivePath);
     }
 
     public class FileTransferService : IFileTransferService
@@ -51,16 +51,19 @@ namespace SftpScheduler.BLL.Commands.Transfer
 
         public void DownloadFiles(ISessionWrapper sessionWrapper, IDbContext dbContext, DownloadOptions options)
         {
-            IEnumerable<SftpScheduler.BLL.Models.RemoteFileInfo> remoteFiles = sessionWrapper.ListDirectory(options.RemotePath);
-            IEnumerable<SftpScheduler.BLL.Models.RemoteFileInfo> filesToDownload = remoteFiles.Where(x => !x.IsDirectory);
+            List<(SftpScheduler.BLL.Models.RemoteFileInfo RemoteFile, string RelativeFolder)> filesToDownload = new();
+            ListRemoteFiles(sessionWrapper, options, options.RemotePath, String.Empty, filesToDownload);
 
-            if (!filesToDownload.Any())
+            if (filesToDownload.Count == 0)
             {
                 _logger.LogInformation("No files available for download job {jobId}", options.JobId);
                 return;
             }
 
-            foreach (var remoteFile in filesToDownload)
+            // remote folders already checked/created this run, so we don't keep checking the server
+            HashSet<string> ensuredRemoteFolders = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var (remoteFile, relativeFolder) in filesToDownload)
             {
                 string fileName = remoteFile.Name;
 
@@ -72,7 +75,15 @@ namespace SftpScheduler.BLL.Commands.Transfer
                     continue;
                 }
 
-                string localFilePath = Path.Combine(options.LocalPath, fileName);
+                // for files in remote sub-folders (recursive jobs), download into the matching local sub-folder
+                string localFolder = options.LocalPath;
+                if (relativeFolder.Length > 0)
+                {
+                    localFolder = Path.Combine(options.LocalPath, ToLocalRelativePath(relativeFolder));
+                    _dirUtility.EnsureExists(localFolder);
+                }
+
+                string localFilePath = Path.Combine(localFolder, fileName);
                 DateTime startDate = _dateTimeProvider.Now;
 
 				// get the files - note that if options.DeleteAfterDownload is set to true, the file will automatically be deleted by the client
@@ -87,7 +98,13 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 // archive file remotely
                 if (!options.DeleteAfterDownload)
                 {
-                    string archivePath = sessionWrapper.GetUniquePath(options.RemoteArchivePath ?? "/", fileName);
+                    string archiveFolder = options.RemoteArchivePath ?? "/";
+                    if (relativeFolder.Length > 0)
+                    {
+                        archiveFolder = CombineRemotePath(archiveFolder, relativeFolder);
+                        EnsureRemoteFolderExists(sessionWrapper, archiveFolder, ensuredRemoteFolders);
+                    }
+                    string archivePath = sessionWrapper.GetUniquePath(archiveFolder, fileName);
                     sessionWrapper.MoveFile(remoteFile.FullName, archivePath);
                     _logger.LogInformation("Remote file moved to {archivePath}", archivePath);
                 }
@@ -95,9 +112,15 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 // make local copies, if any
                 foreach (string localCopyPath in options.LocalCopyPaths)
                 {
+                    string copyFolder = localCopyPath;
+                    if (relativeFolder.Length > 0)
+                    {
+                        copyFolder = Path.Combine(localCopyPath, ToLocalRelativePath(relativeFolder));
+                        _dirUtility.EnsureExists(copyFolder);
+                    }
                     string fileNameWithoutExt = Path.GetFileNameWithoutExtension(localFilePath);
                     string extension = Path.GetExtension(localFilePath);
-                    string fileCopyPath = GetUniqueFileName(localCopyPath, fileNameWithoutExt, String.Empty, extension);
+                    string fileCopyPath = GetUniqueFileName(copyFolder, fileNameWithoutExt, String.Empty, extension);
                     _fileUtility.Copy(localFilePath, fileCopyPath);
                 }
 
@@ -107,20 +130,29 @@ namespace SftpScheduler.BLL.Commands.Transfer
 				fileLog.StartDate = startDate;
 				fileLog.EndDate = _dateTimeProvider.Now;
                 fileLog.FileLength = _fileUtility.GetFileSize(localFilePath);
-                fileLog.FileName = fileName;
+                fileLog.FileName = (relativeFolder.Length > 0 ? $"{relativeFolder}/{fileName}" : fileName);
                 _createJobFileLogCommand.ExecuteAsync(dbContext, fileLog);
 			}
 		}
 
-        public IEnumerable<string> UploadFilesAvailable(string localPath, IEnumerable<string> ignoreFileMasks)
+        public IEnumerable<string> UploadFilesAvailable(string localPath, IEnumerable<string> ignoreFileMasks, bool recursive, string? localArchivePath)
         {
-            IEnumerable<string> files = _dirUtility.EnumerateFiles(localPath);
+            IEnumerable<string> files = (recursive ? _dirUtility.EnumerateFilesRecursive(localPath) : _dirUtility.EnumerateFiles(localPath));
             List<string> newFiles = new List<string>();
             Regex regEx = new Regex(UploadNamePattern, RegexOptions.IgnoreCase);
+
+            // if the archive folder sits within the local folder, recursive uploads must not pick up the archived files
+            string? excludedFolder = (recursive && !String.IsNullOrWhiteSpace(localArchivePath) ? NormaliseLocalFolder(localArchivePath) : null);
 
             foreach (string file in files)
             {
                 string fileName = Path.GetFileNameWithoutExtension(file);
+
+                if (excludedFolder != null && Path.GetFullPath(file).StartsWith(excludedFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    _logger.LogDebug("File '{file}' skipped: in local archive path", file);
+                    continue;
+                }
 
                 if (regEx.IsMatch(fileName))
                 {
@@ -145,8 +177,20 @@ namespace SftpScheduler.BLL.Commands.Transfer
 
         public void UploadFiles(ISessionWrapper sessionWrapper, IDbContext dbContext, UploadOptions options)
         {
+            // remote folders already checked/created this run, so we don't keep checking the server
+            HashSet<string> ensuredRemoteFolders = new HashSet<string>(StringComparer.Ordinal);
+
             foreach (string filePath in options.LocalFilePaths)
             {
+                // for files in local sub-folders (recursive jobs), upload into the matching remote sub-folder
+                string relativeFolder = GetRelativeLocalFolder(options, filePath);
+                string remoteFolder = options.RemotePath;
+                if (relativeFolder.Length > 0)
+                {
+                    remoteFolder = CombineRemotePath(options.RemotePath, relativeFolder.Replace('\\', '/'));
+                    EnsureRemoteFolderExists(sessionWrapper, remoteFolder, ensuredRemoteFolders);
+                }
+
                 string fileNameWithoutExt = Path.GetFileNameWithoutExtension(filePath);
 				string fileName = Path.GetFileName(filePath);
 				string extension = Path.GetExtension(filePath);
@@ -156,7 +200,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
 
                 CompressedFileInfo compressedFileInfo = _uploadCompressionService.PrepareUploadFile(filePath, options.CompressionMode);
                 string fileToUpload = (compressedFileInfo.CompressedFilePath ?? filePath);
-				int uploadedCount = sessionWrapper.PutFiles(fileToUpload, options);
+				int uploadedCount = sessionWrapper.PutFiles(fileToUpload, remoteFolder, options);
                 _uploadCompressionService.RemoveCompressedFile(compressedFileInfo);
 
                 if (uploadedCount < 1)
@@ -183,7 +227,13 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 string destFilePath = String.Empty;
                 if (!String.IsNullOrEmpty(options.LocalArchivePath) && _dirUtility.Exists(options.LocalArchivePath))
                 {
-                    destFilePath = GetUniqueFileName(options.LocalArchivePath, fileNameWithoutExt, "", extension);
+                    string archiveFolder = options.LocalArchivePath;
+                    if (relativeFolder.Length > 0)
+                    {
+                        archiveFolder = Path.Combine(options.LocalArchivePath, relativeFolder);
+                        _dirUtility.EnsureExists(archiveFolder);
+                    }
+                    destFilePath = GetUniqueFileName(archiveFolder, fileNameWithoutExt, "", extension);
                 }
                 else
                 {
@@ -198,11 +248,97 @@ namespace SftpScheduler.BLL.Commands.Transfer
 				fileLog.StartDate = startDate;
 				fileLog.EndDate = _dateTimeProvider.Now;
 				fileLog.FileLength = fileSize;
-				fileLog.FileName = fileName;
+				fileLog.FileName = (relativeFolder.Length > 0 ? Path.Combine(relativeFolder, fileName) : fileName);
 				_createJobFileLogCommand.ExecuteAsync(dbContext, fileLog);
 
 			}
 		}
+
+        /// <summary>
+        /// Lists the files in the remote folder, recursing into sub-folders if the job is recursive.  Each file is returned
+        /// with its folder relative to the job's remote path ('/' separated, empty for files in the remote path itself).
+        /// </summary>
+        private void ListRemoteFiles(ISessionWrapper sessionWrapper, DownloadOptions options, string remoteFolder, string relativeFolder
+            , List<(SftpScheduler.BLL.Models.RemoteFileInfo RemoteFile, string RelativeFolder)> results)
+        {
+            foreach (var remoteFile in sessionWrapper.ListDirectory(remoteFolder))
+            {
+                if (!remoteFile.IsDirectory)
+                {
+                    results.Add((remoteFile, relativeFolder));
+                    continue;
+                }
+
+                if (!options.Recursive || remoteFile.Name == "." || remoteFile.Name == "..")
+                {
+                    continue;
+                }
+
+                // if the archive folder sits within the remote folder, don't download the archived files
+                if (!options.DeleteAfterDownload && !String.IsNullOrWhiteSpace(options.RemoteArchivePath)
+                    && remoteFile.FullName.TrimEnd('/') == options.RemoteArchivePath.TrimEnd('/'))
+                {
+                    _logger.LogDebug("Remote folder {remoteFolder} skipped for download job {jobId}: is the remote archive path", remoteFile.FullName, options.JobId);
+                    continue;
+                }
+
+                string subFolder = (relativeFolder.Length > 0 ? $"{relativeFolder}/{remoteFile.Name}" : remoteFile.Name);
+                ListRemoteFiles(sessionWrapper, options, remoteFile.FullName, subFolder, results);
+            }
+        }
+
+        private void EnsureRemoteFolderExists(ISessionWrapper sessionWrapper, string remoteFolder, HashSet<string> ensuredRemoteFolders)
+        {
+            if (ensuredRemoteFolders.Add(remoteFolder))
+            {
+                sessionWrapper.EnsureDirectoryExists(remoteFolder);
+            }
+        }
+
+        /// <summary>
+        /// Returns the folder of the file relative to the job's local path for recursive uploads, or an empty string if the
+        /// job is not recursive or the file is directly within the local path.
+        /// </summary>
+        private static string GetRelativeLocalFolder(UploadOptions options, string filePath)
+        {
+            string? folder = Path.GetDirectoryName(filePath);
+            if (!options.Recursive || String.IsNullOrWhiteSpace(options.LocalPath) || String.IsNullOrEmpty(folder))
+            {
+                return String.Empty;
+            }
+
+            string relativeFolder = Path.GetRelativePath(options.LocalPath, folder);
+            if (relativeFolder == "." || relativeFolder == ".." || relativeFolder.StartsWith(".." + Path.DirectorySeparatorChar) || Path.IsPathRooted(relativeFolder))
+            {
+                return String.Empty;
+            }
+            return relativeFolder;
+        }
+
+        /// <summary>
+        /// Combines a remote folder with a '/' separated relative folder, returning a path that ends with '/' so WinSCP
+        /// treats it as a folder.
+        /// </summary>
+        private static string CombineRemotePath(string remoteFolder, string relativeFolder)
+        {
+            string root = remoteFolder.TrimEnd('/');
+            string relative = relativeFolder.Trim('/');
+            if (root.Length == 0)
+            {
+                return (remoteFolder.StartsWith('/') ? $"/{relative}/" : $"{relative}/");
+            }
+            return $"{root}/{relative}/";
+        }
+
+        private static string ToLocalRelativePath(string remoteRelativeFolder)
+        {
+            return remoteRelativeFolder.Replace('/', Path.DirectorySeparatorChar);
+        }
+
+        private static string NormaliseLocalFolder(string folder)
+        {
+            return Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
 
         private string GetUniqueFileName(string? folder, string fileName, string fileNameSuffix, string extension)
         {

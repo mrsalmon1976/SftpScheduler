@@ -102,6 +102,10 @@ namespace SftpScheduler.BLL.Services.Job
             {
                 changes.Add(new JobAuditLogEntity(hostId, "IgnoreFileMasks", currentJobEntity.IgnoreFileMasks, updatedJobEntity.IgnoreFileMasks, userName));
             }
+            if (currentJobEntity.Recursive != updatedJobEntity.Recursive)
+            {
+                changes.Add(new JobAuditLogEntity(hostId, "Recursive", HumanizeBoolean(currentJobEntity.Recursive), HumanizeBoolean(updatedJobEntity.Recursive), userName));
+            }
 
             return changes;
         }

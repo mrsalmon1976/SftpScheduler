@@ -35,6 +35,7 @@ namespace SftpSchedulerService.Tests.Mapping
             Assert.That(result.PreserveTimestamp, Is.EqualTo(jobEntity.PreserveTimestamp));
             Assert.That(result.TransferMode, Is.EqualTo(jobEntity.TransferMode));
             Assert.That(result.IgnoreFileMasks, Is.EqualTo(jobEntity.IgnoreFileMasks));
+            Assert.That(result.Recursive, Is.EqualTo(jobEntity.Recursive));
         }
 
         [Test]
@@ -63,6 +64,7 @@ namespace SftpSchedulerService.Tests.Mapping
             Assert.That(result.PreserveTimestamp, Is.EqualTo(jobViewModel.PreserveTimestamp));
             Assert.That(result.TransferMode, Is.EqualTo(jobViewModel.TransferMode));
             Assert.That(result.IgnoreFileMasks, Is.EqualTo(jobViewModel.IgnoreFileMasks));
+            Assert.That(result.Recursive, Is.EqualTo(jobViewModel.Recursive));
         }
     }
 }

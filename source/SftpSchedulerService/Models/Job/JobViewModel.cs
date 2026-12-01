@@ -64,6 +64,8 @@ namespace SftpSchedulerService.Models.Job
 
         public string? IgnoreFileMasks { get; set; }
 
+        public bool Recursive { get; set; }
+
 
     }
 }

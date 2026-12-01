@@ -22,6 +22,8 @@ namespace SftpScheduler.Common.IO
 
         IEnumerable<string> EnumerateFiles(string path);
 
+        IEnumerable<string> EnumerateFilesRecursive(string path);
+
         bool Exists(string? path);
 
         void EnsureExists(string path);
@@ -127,6 +129,11 @@ namespace SftpScheduler.Common.IO
 		public IEnumerable<string> EnumerateFiles(string path)
         {
             return Directory.EnumerateFiles(path);
+        }
+
+        public IEnumerable<string> EnumerateFilesRecursive(string path)
+        {
+            return Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories);
         }
 
         public virtual bool Exists(string? path)

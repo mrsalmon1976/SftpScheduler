@@ -39,6 +39,7 @@ namespace SftpSchedulerService.Models.Job
                 PreserveTimestamp = jobViewModel.PreserveTimestamp,
                 TransferMode = jobViewModel.TransferMode,
                 IgnoreFileMasks = jobViewModel.IgnoreFileMasks,
+                Recursive = jobViewModel.Recursive,
                 LastFileName = lastFileLog?.FileName,
                 LastTransferDate = lastFileLog?.StartDate,
             };

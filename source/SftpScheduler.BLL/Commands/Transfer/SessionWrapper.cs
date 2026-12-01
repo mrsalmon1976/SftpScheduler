@@ -18,6 +18,11 @@ namespace SftpScheduler.BLL.Commands.Transfer
 
         void Close();
 
+        /// <summary>
+        /// Creates the remote directory, including any missing parent directories, if it does not already exist.
+        /// </summary>
+        void EnsureDirectoryExists(string remotePath);
+
         int GetFiles(string remotePath, string localPath, DownloadOptions downloadOptions);
 
         string GetUniquePath(string remoteFolder, string remoteFileName);
@@ -28,7 +33,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
 
         void Open();
 
-        int PutFiles(string localFilePath, UploadOptions uploadOptions);
+        int PutFiles(string localFilePath, string remotePath, UploadOptions uploadOptions);
 
         string ScanFingerprint(string algorithm);
     }
@@ -56,6 +61,26 @@ namespace SftpScheduler.BLL.Commands.Transfer
             if (_session != null && _session.Opened)
             {
                 _session.Close();
+            }
+        }
+
+        public void EnsureDirectoryExists(string remotePath)
+        {
+            string path = remotePath.TrimEnd('/');
+            if (path.Length == 0 || _session.FileExists(path))
+            {
+                return;
+            }
+
+            // walk down the path, creating each directory that does not exist
+            string currentPath = (path.StartsWith('/') ? "/" : String.Empty);
+            foreach (string part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                currentPath = (currentPath.Length == 0 || currentPath.EndsWith('/') ? currentPath + part : $"{currentPath}/{part}");
+                if (!_session.FileExists(currentPath))
+                {
+                    _session.CreateDirectory(currentPath);
+                }
             }
         }
 
@@ -100,7 +125,8 @@ namespace SftpScheduler.BLL.Commands.Transfer
         public IEnumerable<SftpScheduler.BLL.Models.RemoteFileInfo> ListDirectory(string remotePath)
         {
             RemoteDirectoryInfo remoteDirectoryInfo = _session.ListDirectory(remotePath);
-            var remoteFiles = remoteDirectoryInfo.Files.Select(x => new SftpScheduler.BLL.Models.RemoteFileInfo()
+            // exclude the "." and ".." entries so callers recursing into directories do not loop
+            var remoteFiles = remoteDirectoryInfo.Files.Where(x => !x.IsThisDirectory && !x.IsParentDirectory).Select(x => new SftpScheduler.BLL.Models.RemoteFileInfo()
             {
                 IsDirectory = x.IsDirectory,
                 Name = x.Name,
@@ -123,7 +149,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
 
         }
 
-        public int PutFiles(string localPath, UploadOptions uploadOptions)
+        public int PutFiles(string localPath, string remotePath, UploadOptions uploadOptions)
         {
             TransferOptions transferOptions = new TransferOptions();
             transferOptions.PreserveTimestamp = uploadOptions.PreserveTimestamp;
@@ -137,7 +163,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 transferOptions.FileMask = uploadOptions.FileMask;
             }
 
-            TransferOperationResult transferResult = _session.PutFiles(localPath, uploadOptions.RemotePath, false, transferOptions);
+            TransferOperationResult transferResult = _session.PutFiles(localPath, remotePath, false, transferOptions);
             transferResult.Check();
             return transferResult.Transfers.Count;
         }

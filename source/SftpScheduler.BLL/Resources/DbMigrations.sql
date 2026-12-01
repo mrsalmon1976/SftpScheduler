@@ -57,6 +57,8 @@ ALTER TABLE Job ADD COLUMN LocalArchivePath TEXT NULL;
 ALTER TABLE Job ADD COLUMN LocalPrefix TEXT NULL;
 --**-- IgnoreFileMasks - all existing jobs (download and upload) receive the default value
 ALTER TABLE Job ADD COLUMN IgnoreFileMasks TEXT DEFAULT '*.filepart *.tmp';
+--**-- Recursive - off for all existing jobs
+ALTER TABLE Job ADD COLUMN Recursive INTEGER NOT NULL DEFAULT 0;
 --**--
 CREATE TABLE IF NOT EXISTS JobLog (
 	Id INTEGER PRIMARY KEY,

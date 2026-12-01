@@ -29,6 +29,7 @@ namespace SftpSchedulerService.Mapping
                 PreserveTimestamp = jobEntity.PreserveTimestamp,
                 TransferMode = jobEntity.TransferMode,
                 IgnoreFileMasks = jobEntity.IgnoreFileMasks,
+                Recursive = jobEntity.Recursive,
             };
         }
 
@@ -55,6 +56,7 @@ namespace SftpSchedulerService.Mapping
                 PreserveTimestamp = jobViewModel.PreserveTimestamp,
                 TransferMode = jobViewModel.TransferMode,
                 IgnoreFileMasks = jobViewModel.IgnoreFileMasks,
+                Recursive = jobViewModel.Recursive,
             };
         }
     }

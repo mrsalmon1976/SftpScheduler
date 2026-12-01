@@ -13,6 +13,7 @@ namespace SftpScheduler.BLL.Models
         public UploadOptions() 
         {
 			this.LocalFilePaths = new List<string>();
+            this.LocalPath = String.Empty;
             this.RemotePath = String.Empty;
             this.PreserveTimestamp = true;
         }    
@@ -35,7 +36,17 @@ namespace SftpScheduler.BLL.Models
 
         public TransferMode TransferMode { get; set; }
 
-        public CompressionMode CompressionMode { get; set; }    
+        public CompressionMode CompressionMode { get; set; }
+
+        /// <summary>
+        /// The root local folder of the job - used to work out the sub-folder of each file for recursive uploads.
+        /// </summary>
+        public string LocalPath { get; set; }
+
+        /// <summary>
+        /// When true, files in local sub-folders are uploaded into matching (created if missing) remote sub-folders.
+        /// </summary>
+        public bool Recursive { get; set; }
 
     }
 }

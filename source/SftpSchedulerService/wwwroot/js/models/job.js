@@ -20,6 +20,7 @@
         this.preserveTimestamp = true;
         this.transferMode = 0;
         this.ignoreFileMasks = '';
+        this.recursive = false;
 
         // these default to true, as you don't want the screen showing everything is invalid at first pass
         this.isNameValid = true;
