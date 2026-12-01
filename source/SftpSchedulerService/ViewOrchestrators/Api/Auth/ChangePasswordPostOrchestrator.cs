@@ -12,6 +12,7 @@ using SftpScheduler.BLL.Models;
 using SftpScheduler.BLL.Commands.User;
 using SftpSchedulerService.Models.Auth;
 using SftpScheduler.BLL.Exceptions;
+using SftpScheduler.BLL.Data;
 
 namespace SftpSchedulerService.ViewOrchestrators.Api.Auth
 {
@@ -25,19 +26,24 @@ namespace SftpSchedulerService.ViewOrchestrators.Api.Auth
         private readonly ILogger<ChangePasswordPostOrchestrator> _logger;
         private readonly IChangePasswordCommand _changePasswordCommand;
         private readonly UserManager<UserEntity> _userManager;
+        private readonly IDbContextFactory _dbContextFactory;
 
-        public ChangePasswordPostOrchestrator(ILogger<ChangePasswordPostOrchestrator> logger, IChangePasswordCommand changePasswordCommand, UserManager<UserEntity> userManager)
+        public ChangePasswordPostOrchestrator(ILogger<ChangePasswordPostOrchestrator> logger, IChangePasswordCommand changePasswordCommand, UserManager<UserEntity> userManager, IDbContextFactory dbContextFactory)
         {
             _logger = logger;
             _changePasswordCommand = changePasswordCommand;
             _userManager = userManager;
+            _dbContextFactory = dbContextFactory;
         }
 
         public async Task<IActionResult> ExecuteAsync(ChangePasswordViewModel model, ClaimsPrincipal currentUserPrincipal)
         {
             try
             {
-                await _changePasswordCommand.ExecuteAsync(_userManager, currentUserPrincipal, model.CurrentPassword!, model.NewPassword!);
+                using (IDbContext dbContext = _dbContextFactory.GetDefaultDbContext())
+                {
+                    await _changePasswordCommand.ExecuteAsync(dbContext, _userManager, currentUserPrincipal, model.CurrentPassword!, model.NewPassword!);
+                }
             }
             catch (DataValidationException dve)
             {

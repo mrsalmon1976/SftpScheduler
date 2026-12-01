@@ -2,63 +2,103 @@
 @{
     Layout = "_Layout";
     ViewBag.PageTitle = "Users";
-   
+
 }
 @section Scripts {
     <environment-script src="~/js/models/user.js"></environment-script>
     <environment-script src="~/js/pages/user/form.js"></environment-script>
 }
 <div id="app-user" data-user-id="@Model.UserId" v-cloak>
-    <div class="card card-info">
-        <!-- form start -->
-        <div class="card-header">
-            <h3 class="card-title">User Details</h3>
+
+    <div class="card card-info card-outline card-outline-tabs">
+        <div class="card-header p-0 border-bottom-0">
+            <ul class="nav nav-tabs" id="tabs-user" role="tablist">
+                <li class="nav-item">
+                    <a class="nav-link active" id="tab-user-detail" data-toggle="pill" href="#tab-user-detail-content" role="tab" aria-controls="tab-user-detail-content" aria-selected="true">Details</a>
+                </li>
+                <li v-if="isEdit" class="nav-item">
+                    <a class="nav-link" id="tab-user-auditlogs" data-toggle="pill" href="#tab-user-auditlogs-content" role="tab" aria-controls="tab-user-auditlogs-content" aria-selected="false">Audit Logs</a>
+                </li>
+            </ul>
         </div>
         <div class="card-body">
-            <form class="form-horizontal">
-                <div class="form-group row">
-                    <label for="user-name" class="col-sm-2 col-form-label">User Name</label>
-                    <div class="col-sm-4">
-                        <input type="text" v-model="user.userName" @@blur="user.validateUserName()" class="form-control" id="user-name" placeholder="username" :readonly="isEdit">
-                        <span v-if="!user.isUserNameValid" class="error invalid-feedback">Please provide a user name at least 3 characters long</span>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label for="user-email" class="col-sm-2 col-form-label">Email</label>
-                    <div class="col-sm-4">
-                        <input type="text" v-model="user.email" @@blur="user.validateEmail()" class="form-control" id="user-email" placeholder="your@yours.com">
-                        <span v-if="!user.isEmailValid" class="error invalid-feedback">Please provide a valid email address</span>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label for="user-password" class="col-sm-2 col-form-label">Password</label>
-                    <div class="col-sm-4">
-                        <input type="password" v-model="user.password" class="form-control" id="user-password" placeholder="">
-                        <span v-if="isEdit" class="feedback">Only enter a new password if it has changed - leaving this blank will not change the existing password</span>
-                    </div>
-                </div>
-                <div class="form-group row">
-                    <label for="job-type" class="col-sm-2 col-form-label">Role</label>
-                    <div class="col-sm-4">
-                        <select v-model="user.role" class="form-control" id="user-role">
-                            <option value="@UserRoles.User">@UserRoles.User</option>
-                            <option value="@UserRoles.Admin">@UserRoles.Admin</option>
-                        </select>
-                    </div>
-                </div>
-                <div v-if="isEdit" class="form-group row">
-                    <label for="job-remote-delete" class="col-sm-2 col-form-label">Enabled</label>
-                    <div class="col-sm-4">
-                        <div class="form-check">
-                            <input type="checkbox" v-model="user.isEnabled" class="form-check-input" id="user-is-enabled" />
+            <div class="tab-content" id="tabs-user-content">
+
+                @* TAB: User Form *@
+                <div class="tab-pane fade show active" id="tab-user-detail-content" role="tabpanel" aria-labelledby="tab-user-detail">
+                    <form class="form-horizontal">
+                        <div class="form-group row">
+                            <label for="user-name" class="col-sm-2 col-form-label">User Name</label>
+                            <div class="col-sm-4">
+                                <input type="text" v-model="user.userName" @@blur="user.validateUserName()" class="form-control" id="user-name" placeholder="username" :readonly="isEdit">
+                                <span v-if="!user.isUserNameValid" class="error invalid-feedback">Please provide a user name at least 3 characters long</span>
+                            </div>
                         </div>
+                        <div class="form-group row">
+                            <label for="user-email" class="col-sm-2 col-form-label">Email</label>
+                            <div class="col-sm-4">
+                                <input type="text" v-model="user.email" @@blur="user.validateEmail()" class="form-control" id="user-email" placeholder="your@yours.com">
+                                <span v-if="!user.isEmailValid" class="error invalid-feedback">Please provide a valid email address</span>
+                            </div>
+                        </div>
+                        <div class="form-group row">
+                            <label for="user-password" class="col-sm-2 col-form-label">Password</label>
+                            <div class="col-sm-4">
+                                <input type="password" v-model="user.password" class="form-control" id="user-password" placeholder="">
+                                <span v-if="isEdit" class="feedback">Only enter a new password if it has changed - leaving this blank will not change the existing password</span>
+                            </div>
+                        </div>
+                        <div class="form-group row">
+                            <label for="job-type" class="col-sm-2 col-form-label">Role</label>
+                            <div class="col-sm-4">
+                                <select v-model="user.role" class="form-control" id="user-role">
+                                    <option value="@UserRoles.User">@UserRoles.User</option>
+                                    <option value="@UserRoles.Admin">@UserRoles.Admin</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div v-if="isEdit" class="form-group row">
+                            <label for="job-remote-delete" class="col-sm-2 col-form-label">Enabled</label>
+                            <div class="col-sm-4">
+                                <div class="form-check">
+                                    <input type="checkbox" v-model="user.isEnabled" class="form-check-input" id="user-is-enabled" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer">
+                            <button type="button" @@click="submit" class="btn btn-info" :disabled="isLoading">{{ submitButtonText }}</button>
+                        </div>
+                        <!-- /.card-footer -->
+                    </form>
+                </div>
+
+                @* TAB: Audit Logs *@
+                <div class="tab-pane fade" id="tab-user-auditlogs-content" role="tabpanel" aria-labelledby="tab-user-auditlogs">
+                    <div v-if="auditLogs.length == 0">
+                        No audit logs exist for this user.
                     </div>
+                    <table v-if="auditLogs.length > 0" class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Field Name</th>
+                                <th>Before Value</th>
+                                <th>After Value</th>
+                                <th>User Name</th>
+                                <th>Change Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="log in auditLogs">
+                                <td class="text-sm">{{ log.propertyName }}</td>
+                                <td class="text-sm">{{ log.fromValue }}</td>
+                                <td class="text-sm">{{ log.toValue }}</td>
+                                <td class="text-sm">{{ log.userName }}</td>
+                                <td class="nowrap text-sm">{{ formatDateTime(log.created) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="card-footer">
-                    <button type="button" @@click="submit" class="btn btn-info" :disabled="isLoading">{{ submitButtonText }}</button>
-                </div>
-                <!-- /.card-footer -->
-            </form>
+            </div>
         </div>
         <!-- /.card-body -->
         <div class="overlay dark" v-if="isLoading">

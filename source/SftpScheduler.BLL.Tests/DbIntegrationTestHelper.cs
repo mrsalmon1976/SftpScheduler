@@ -110,6 +110,19 @@ namespace SftpScheduler.BLL.Tests
 
         }
 
+        internal UserAuditLogEntity CreateUserAuditLogEntity(IDbContext dbContext, string userId)
+        {
+            UserAuditLogEntity userAuditLogEntity = new SubstituteBuilder<UserAuditLogEntity>().WithRandomProperties().WithProperty(x => x.UserId, userId).Build();
+
+            string sql = @"INSERT INTO UserAuditLog (UserId, PropertyName, FromValue, ToValue, UserName, Created) VALUES (@UserId, @PropertyName, @FromValue, @ToValue, @UserName, @Created)";
+            dbContext.ExecuteNonQueryAsync(sql, userAuditLogEntity).GetAwaiter().GetResult();
+
+            sql = @"select last_insert_rowid()";
+            userAuditLogEntity.Id = dbContext.ExecuteScalarAsync<int>(sql).GetAwaiter().GetResult();
+
+            return userAuditLogEntity;
+        }
+
         internal JobAuditLogEntity CreateJobAuditLogEntity(IDbContext dbContext, int jobId)
         {
             JobAuditLogEntity jobAuditLogEntity = new SubstituteBuilder<JobAuditLogEntity>().WithRandomProperties().WithProperty(x => x.JobId, jobId).Build();

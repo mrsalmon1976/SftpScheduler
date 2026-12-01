@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using SftpScheduler.BLL.Commands.User;
+using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Exceptions;
 using SftpScheduler.BLL.Models;
 using SftpScheduler.BLL.Tests.Builders.Identity;
@@ -25,10 +26,10 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.User
             IUpdateUserCommand updateUserCommand = Substitute.For<IUpdateUserCommand>();
             UserViewModel userViewModel = new SubstituteBuilder<UserViewModel>().WithRandomProperties().Build();
 
-            updateUserCommand.ExecuteAsync(Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>()).Throws(new DataValidationException("exception", new ValidationResult(new string[] { "error" })));
+            updateUserCommand.ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Throws(new DataValidationException("exception", new ValidationResult(new string[] { "error" })));
 
             IUserUpdateOrchestrator userCreateOrchestrator = CreateOrchestrator(updateUserCommand: updateUserCommand);
-            var result = userCreateOrchestrator.Execute(userViewModel).Result as BadRequestObjectResult;
+            var result = userCreateOrchestrator.Execute(userViewModel, "tester").Result as BadRequestObjectResult;
 
             Assert.That(result, Is.Not.Null);
             Assert.That(result.Value, Is.InstanceOf<ValidationResult>());
@@ -41,7 +42,7 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.User
             UserViewModel userViewModel = new SubstituteBuilder<UserViewModel>().WithRandomProperties().Build();
 
             IUserUpdateOrchestrator orchestrator = CreateOrchestrator();
-            var result = orchestrator.Execute(userViewModel).Result as OkObjectResult;
+            var result = orchestrator.Execute(userViewModel, "tester").Result as OkObjectResult;
 
             Assert.That(result, Is.Not.Null);
             Assert.That(result.Value, Is.InstanceOf<UserViewModel>());
@@ -55,10 +56,10 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.User
             UserEntity userEntity = new SubstituteBuilder<UserEntity>().WithRandomProperties().WithProperty(x => x.Id, userId).Build();
 
             IUpdateUserCommand updateUserCmd = Substitute.For<IUpdateUserCommand>();
-            updateUserCmd.ExecuteAsync(Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>()).Returns(userEntity);
+            updateUserCmd.ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Returns(userEntity);
 
             IUserUpdateOrchestrator orchestrator = CreateOrchestrator(updateUserCommand: updateUserCmd);
-            var result = orchestrator.Execute(userViewModel).Result as OkObjectResult;
+            var result = orchestrator.Execute(userViewModel, "tester").Result as OkObjectResult;
 
             UserViewModel resultModel = result.Value as UserViewModel;
             Assert.That(resultModel, Is.Not.Null);
@@ -66,12 +67,25 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.User
             Assert.That(resultModel.Id, Is.EqualTo(userId));
         }
 
+        [Test]
+        public void Execute_OnSave_PassesUserNameToCommand()
+        {
+            UserViewModel userViewModel = new SubstituteBuilder<UserViewModel>().WithRandomProperties().Build();
+            string userName = Guid.NewGuid().ToString();
+            IUpdateUserCommand updateUserCmd = Substitute.For<IUpdateUserCommand>();
+
+            IUserUpdateOrchestrator orchestrator = CreateOrchestrator(updateUserCommand: updateUserCmd);
+            orchestrator.Execute(userViewModel, userName).GetAwaiter().GetResult();
+
+            updateUserCmd.Received(1).ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), userName);
+        }
+
         private IUserUpdateOrchestrator CreateOrchestrator(UserManager<UserEntity>? userManager = null, IUpdateUserCommand? updateUserCommand = null)
         {
             userManager ??= new UserManagerBuilder().Build();
             updateUserCommand ??= Substitute.For<IUpdateUserCommand>();
 
-            return new UserUpdateOrchestrator(userManager, updateUserCommand);
+            return new UserUpdateOrchestrator(Substitute.For<IDbContextFactory>(), userManager, updateUserCommand);
 
         }
 

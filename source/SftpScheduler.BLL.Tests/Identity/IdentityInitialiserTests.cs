@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NUnit.Framework;
 using SftpScheduler.BLL.Commands.User;
+using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Exceptions;
 using SftpScheduler.BLL.Identity;
 using SftpScheduler.BLL.Models;
@@ -27,7 +28,7 @@ namespace SftpScheduler.BLL.Tests.Identity
             roleManager.RoleExistsAsync(Arg.Any<string>()).Returns(Task.FromResult(true));
             roleManager.RoleExistsAsync(roleName).Returns(Task.FromResult(true));
 
-            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand);
+            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand, Substitute.For<IDbContextFactory>());
             identityInitialiser.Seed();
 
             roleManager.Received(1).RoleExistsAsync(roleName);
@@ -49,7 +50,7 @@ namespace SftpScheduler.BLL.Tests.Identity
             roleManager.RoleExistsAsync(roleName).Returns(Task.FromResult(false));
             roleManager.CreateAsync(Arg.Any<IdentityRole>()).Returns(Task.FromResult(IdentityResult.Success));
 
-            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand);
+            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand, Substitute.For<IDbContextFactory>());
             identityInitialiser.Seed();
 
             roleManager.Received(1).CreateAsync(Arg.Any<IdentityRole>());
@@ -66,7 +67,7 @@ namespace SftpScheduler.BLL.Tests.Identity
             roleManager.RoleExistsAsync(Arg.Any<string>()).Returns(Task.FromResult(false));
             roleManager.CreateAsync(Arg.Any<IdentityRole>()).Returns(Task.FromResult(IdentityResult.Failed(new IdentityError() {  Code = "test", Description = "test" })));
 
-            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand);
+            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand, Substitute.For<IDbContextFactory>());
             try
             {
                 identityInitialiser.Seed();
@@ -89,14 +90,14 @@ namespace SftpScheduler.BLL.Tests.Identity
             roleManager.RoleExistsAsync(Arg.Any<string>()).Returns(Task.FromResult(true));
             userManager.FindByNameAsync(IdentityInitialiser.DefaultAdminUserName).Returns(Task.FromResult<UserEntity>(null));
 
-            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand);
+            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand, Substitute.For<IDbContextFactory>());
             identityInitialiser.Seed();
 
             userManager.Received(1).FindByNameAsync(IdentityInitialiser.DefaultAdminUserName);
 
-            createUserCommand.Received(1).ExecuteAsync(userManager
+            createUserCommand.Received(1).ExecuteAsync(Arg.Any<IDbContext>(), userManager
                 , Arg.Any<UserEntity>()
-                , IdentityInitialiser.DefaultAdminUserPassword, Arg.Any<IEnumerable<string>>()).GetAwaiter().GetResult();
+                , IdentityInitialiser.DefaultAdminUserPassword, Arg.Any<IEnumerable<string>>(), IdentityInitialiser.SystemUserName).GetAwaiter().GetResult();
 
         }
 
@@ -113,15 +114,15 @@ namespace SftpScheduler.BLL.Tests.Identity
             roleManager.RoleExistsAsync(Arg.Any<string>()).Returns(Task.FromResult(true));
             userManager.FindByNameAsync(IdentityInitialiser.DefaultAdminUserName).Returns(Task.FromResult(user));
 
-            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand);
+            IdentityInitialiser identityInitialiser = new IdentityInitialiser(logger, userManager, roleManager, createUserCommand, Substitute.For<IDbContextFactory>());
             identityInitialiser.Seed();
 
             userManager.Received(1).FindByNameAsync(IdentityInitialiser.DefaultAdminUserName);
 
-            createUserCommand.DidNotReceive().ExecuteAsync(Arg.Any<UserManager<UserEntity>>()
+            createUserCommand.DidNotReceive().ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<UserManager<UserEntity>>()
                 , Arg.Any<UserEntity>()
                 , Arg.Any<string>()
-                , Arg.Any<IEnumerable<string>>()).GetAwaiter().GetResult();
+                , Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).GetAwaiter().GetResult();
         }
 
     }

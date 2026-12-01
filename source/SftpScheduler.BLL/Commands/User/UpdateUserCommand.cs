@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Exceptions;
 using SftpScheduler.BLL.Models;
+using SftpScheduler.BLL.Services.User;
 using SftpScheduler.BLL.Validators;
 using System;
 using System.Collections.Generic;
@@ -12,20 +14,22 @@ namespace SftpScheduler.BLL.Commands.User
 {
     public interface IUpdateUserCommand
     {
-        Task<UserEntity> ExecuteAsync(UserManager<UserEntity> userManager, UserEntity user, string password, IEnumerable<string> roles);
+        Task<UserEntity> ExecuteAsync(IDbContext dbContext, UserManager<UserEntity> userManager, UserEntity user, string password, IEnumerable<string> roles, string currentUserName);
 
     }
 
     public class UpdateUserCommand : IUpdateUserCommand
     {
         private readonly IUserValidator _userValidator;
+        private readonly IUserAuditService _userAuditService;
 
-        public UpdateUserCommand(IUserValidator userValidator)
+        public UpdateUserCommand(IUserValidator userValidator, IUserAuditService userAuditService)
         {
             _userValidator = userValidator;
+            _userAuditService = userAuditService;
         }
 
-        public virtual async Task<UserEntity> ExecuteAsync(UserManager<UserEntity> userManager, UserEntity user, string password, IEnumerable<string> roles)
+        public virtual async Task<UserEntity> ExecuteAsync(IDbContext dbContext, UserManager<UserEntity> userManager, UserEntity user, string password, IEnumerable<string> roles, string currentUserName)
         {
             ValidationResult validationResult = await _userValidator.Validate(userManager, user);
             if (!validationResult.IsValid)
@@ -34,6 +38,19 @@ namespace SftpScheduler.BLL.Commands.User
             }
 
             UserEntity userEntity = await userManager.FindByIdAsync(user.Id);
+            IList<string> existingRoles = await userManager.GetRolesAsync(userEntity);
+
+            // snapshot the current state before it is modified, so changes can be audited
+            UserEntity currentUserEntity = new UserEntity()
+            {
+                Id = userEntity.Id,
+                Email = userEntity.Email,
+                LockoutEnabled = userEntity.LockoutEnabled,
+                LockoutEnd = userEntity.LockoutEnd
+            };
+            bool isPasswordUpdated = !String.IsNullOrEmpty(password);
+            var auditLogs = _userAuditService.CompareUsers(currentUserEntity, existingRoles.ToArray(), user, roles, isPasswordUpdated, currentUserName);
+
             userEntity.Email = user.Email;
             userEntity.LockoutEnabled = user.LockoutEnabled;
             userEntity.LockoutEnd = user.LockoutEnd;
@@ -44,7 +61,7 @@ namespace SftpScheduler.BLL.Commands.User
             }
 
             // update the password if a value is supplied
-            if (!String.IsNullOrEmpty(password))
+            if (isPasswordUpdated)
             {
                 string token = await userManager.GeneratePasswordResetTokenAsync(userEntity);
                 IdentityResult resetPasswordResult = await userManager.ResetPasswordAsync(userEntity, token, password);
@@ -53,9 +70,6 @@ namespace SftpScheduler.BLL.Commands.User
                     throw new DataValidationException("Unable to reset user password", new ValidationResult(result.Errors.Select(x => x.Description)));
                 }
             }
-
-
-            IList<string> existingRoles = await userManager.GetRolesAsync(userEntity);
 
             // remove roles that have been taken away
             IEnumerable<string> rolesToRemove = existingRoles.Except(roles);
@@ -78,6 +92,9 @@ namespace SftpScheduler.BLL.Commands.User
                     throw new DataValidationException("Unable to remove roles from user", new ValidationResult(result.Errors.Select(x => x.Description)));
                 }
             }
+
+            // write audit logs once all changes have been applied successfully
+            await _userAuditService.WriteAuditLogsAsync(dbContext, auditLogs);
 
             return user;
         }

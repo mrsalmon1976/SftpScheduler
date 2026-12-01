@@ -32,6 +32,8 @@ using SftpScheduler.BLL.Services.Host;
 using SftpSchedulerService.ViewOrchestrators.Api.HostAuditLog;
 using SftpScheduler.BLL.Services.Job;
 using SftpSchedulerService.ViewOrchestrators.Api.JobAuditLog;
+using SftpSchedulerService.ViewOrchestrators.Api.UserAuditLog;
+using SftpScheduler.BLL.Services.User;
 using SftpSchedulerService.ViewOrchestrators.Api.Report;
 
 namespace SftpSchedulerService.BootStrapping
@@ -164,6 +166,7 @@ namespace SftpSchedulerService.BootStrapping
             services.AddScoped<IJobFetchAllOrchestrator, JobFetchAllOrchestrator>();
             services.AddScoped<IJobFetchOneOrchestrator, JobFetchOneOrchestrator>();
             services.AddScoped<IJobAuditLogFetchAllOrchestrator, JobAuditLogFetchAllOrchestrator>();
+            services.AddScoped<IUserAuditLogFetchAllOrchestrator, UserAuditLogFetchAllOrchestrator>();
 
             services.AddScoped<IJobLogFetchAllOrchestrator, JobLogFetchAllOrchestrator>();
 
@@ -202,6 +205,7 @@ namespace SftpSchedulerService.BootStrapping
             services.AddScoped<JobFileLogRepository>();
             services.AddScoped<JobLogRepository>();
             services.AddScoped<IJobAuditLogRepository, JobAuditLogRepository>();
+            services.AddScoped<IUserAuditLogRepository, UserAuditLogRepository>();
             services.AddScoped<IUserRepository, UserRepository>();
 		}
 
@@ -209,6 +213,7 @@ namespace SftpSchedulerService.BootStrapping
         {
             services.AddScoped<IHostAuditService, HostAuditService>();
             services.AddScoped<IJobAuditService, JobAuditService>();
+            services.AddScoped<IUserAuditService, UserAuditService>();
         }
 
         public static void AddQuartzScheduler(this IServiceCollection services, AppSettings appSettings, int maxConcurrentJobs, bool isUnitTestContext)

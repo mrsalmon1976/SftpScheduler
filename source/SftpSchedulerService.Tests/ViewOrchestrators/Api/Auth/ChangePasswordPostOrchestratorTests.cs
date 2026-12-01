@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using SftpScheduler.BLL.Commands.User;
+using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Exceptions;
 using SftpScheduler.BLL.Models;
 using SftpScheduler.BLL.Tests.Builders.Identity;
@@ -25,7 +26,7 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Auth
         {
             // setup
             IChangePasswordCommand changePasswordCmd = Substitute.For<IChangePasswordCommand>();
-            changePasswordCmd.ExecuteAsync(Arg.Any<UserManager<UserEntity>>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<string>(), Arg.Any<string>()).Throws(new DataValidationException("exception", new ValidationResult(new string[] { "error" })));
+            changePasswordCmd.ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<UserManager<UserEntity>>(), Arg.Any<ClaimsPrincipal>(), Arg.Any<string>(), Arg.Any<string>()).Throws(new DataValidationException("exception", new ValidationResult(new string[] { "error" })));
 
             // execute
             ChangePasswordPostOrchestrator orchestrator = CreateOrchestrator(changePasswordCommand: changePasswordCmd);
@@ -51,7 +52,7 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Auth
             orchestrator.ExecuteAsync(viewModel, new ClaimsPrincipal()).Wait();
 
             // assert
-            changePasswordCmd.Received(1).ExecuteAsync(Arg.Any<UserManager<UserEntity>>(), Arg.Any<ClaimsPrincipal>(), viewModel.CurrentPassword, viewModel.NewPassword);
+            changePasswordCmd.Received(1).ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<UserManager<UserEntity>>(), Arg.Any<ClaimsPrincipal>(), viewModel.CurrentPassword, viewModel.NewPassword);
         }
 
         [Test]
@@ -72,7 +73,7 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Auth
             ILogger<ChangePasswordPostOrchestrator> logger = Substitute.For<ILogger<ChangePasswordPostOrchestrator>>();
             changePasswordCommand ??= Substitute.For<IChangePasswordCommand>();
             userManager ??= new UserManagerBuilder().Build();
-            return new ChangePasswordPostOrchestrator(logger, changePasswordCommand, userManager);
+            return new ChangePasswordPostOrchestrator(logger, changePasswordCommand, userManager, Substitute.For<IDbContextFactory>());
         }
 
 

@@ -2,6 +2,8 @@
 using NSubstitute;
 using NUnit.Framework;
 using SftpScheduler.BLL.Commands.User;
+using SftpScheduler.BLL.Data;
+using SftpScheduler.BLL.Services.User;
 using SftpScheduler.BLL.Exceptions;
 using SftpScheduler.BLL.Identity;
 using SftpScheduler.BLL.Models;
@@ -30,7 +32,7 @@ namespace SftpScheduler.BLL.Tests.Commands.User
 
 			// execute
 			ICreateUserCommand createUserCommand = CreateCommand(userValidator);
-			createUserCommand.ExecuteAsync(userManager, userEntity, password, Enumerable.Empty<string>()).GetAwaiter().GetResult();
+			createUserCommand.ExecuteAsync(Substitute.For<IDbContext>(), userManager, userEntity, password, Enumerable.Empty<string>(), "tester").GetAwaiter().GetResult();
 
             // assert
 			userValidator.DidNotReceive().Validate(Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>());
@@ -54,7 +56,7 @@ namespace SftpScheduler.BLL.Tests.Commands.User
 
             try
             {
-                createUserCommand.ExecuteAsync(userManager, userEntity, password, Enumerable.Empty<string>()).GetAwaiter().GetResult();
+                createUserCommand.ExecuteAsync(Substitute.For<IDbContext>(), userManager, userEntity, password, Enumerable.Empty<string>(), "tester").GetAwaiter().GetResult();
                 Assert.Fail("DataValidationException not thrown as expected");
             }
             catch (DataValidationException)
@@ -83,7 +85,7 @@ namespace SftpScheduler.BLL.Tests.Commands.User
 
             try
             {
-                createUserCommand.ExecuteAsync(userManager, userEntity, password, Enumerable.Empty<string>()).GetAwaiter().GetResult();
+                createUserCommand.ExecuteAsync(Substitute.For<IDbContext>(), userManager, userEntity, password, Enumerable.Empty<string>(), "tester").GetAwaiter().GetResult();
                 Assert.Fail("DataValidationException not thrown as expected");
             }
             catch (DataValidationException)
@@ -109,7 +111,7 @@ namespace SftpScheduler.BLL.Tests.Commands.User
 
             ICreateUserCommand createUserCommand = CreateCommand();
 
-            createUserCommand.ExecuteAsync(userManager, userEntity, password, roles).GetAwaiter().GetResult();
+            createUserCommand.ExecuteAsync(Substitute.For<IDbContext>(), userManager, userEntity, password, roles, "tester").GetAwaiter().GetResult();
             userManager.Received(1).AddToRolesAsync(Arg.Any<UserEntity>(), roles);
         }
 
@@ -128,8 +130,42 @@ namespace SftpScheduler.BLL.Tests.Commands.User
 
             ICreateUserCommand createUserCommand = CreateCommand();
 
-            UserEntity result = createUserCommand.ExecuteAsync(userManager, userEntity, password, roles).GetAwaiter().GetResult();
+            UserEntity result = createUserCommand.ExecuteAsync(Substitute.For<IDbContext>(), userManager, userEntity, password, roles, "tester").GetAwaiter().GetResult();
             Assert.That(userName, Is.EqualTo(result.UserName));
+        }
+
+        [Test]
+        public void ExecuteAsync_ResultSucceeds_WritesUserCreatedAuditLog()
+        {
+            UserManager<UserEntity> userManager = new UserManagerBuilder().Build();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+            string password = Guid.NewGuid().ToString();
+            string currentUserName = Guid.NewGuid().ToString();
+            UserEntity userEntity = new UserEntity() { UserName = Guid.NewGuid().ToString() };
+
+            userManager.CreateAsync(Arg.Any<UserEntity>(), password).Returns(Task.FromResult(IdentityResult.Success));
+
+            ICreateUserCommand createUserCommand = CreateCommand();
+            createUserCommand.ExecuteAsync(dbContext, userManager, userEntity, password, Enumerable.Empty<string>(), currentUserName).GetAwaiter().GetResult();
+
+            dbContext.Received(1).ExecuteNonQueryAsync(Arg.Is<string>(x => x.Contains("INSERT INTO UserAuditLog"))
+                , Arg.Is<UserAuditLogEntity>(x => x.UserId == userEntity.Id && x.PropertyName == UserAuditService.PropertyUserCreated && x.UserName == currentUserName));
+        }
+
+        [Test]
+        public void ExecuteAsync_ResultFails_NoAuditLogWritten()
+        {
+            UserManager<UserEntity> userManager = new UserManagerBuilder().Build();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+            string password = Guid.NewGuid().ToString();
+            UserEntity userEntity = new UserEntity() { UserName = Guid.NewGuid().ToString() };
+
+            userManager.CreateAsync(Arg.Any<UserEntity>(), password).Returns(Task.FromResult(IdentityResult.Failed()));
+
+            ICreateUserCommand createUserCommand = CreateCommand();
+            Assert.Throws<DataValidationException>(() => createUserCommand.ExecuteAsync(dbContext, userManager, userEntity, password, Enumerable.Empty<string>(), "tester").GetAwaiter().GetResult());
+
+            dbContext.DidNotReceive().ExecuteNonQueryAsync(Arg.Any<string>(), Arg.Any<object>());
         }
 
         private ICreateUserCommand CreateCommand(IUserValidator? userValidator = null)
@@ -139,7 +175,7 @@ namespace SftpScheduler.BLL.Tests.Commands.User
                 userValidator = Substitute.For<IUserValidator>();
                 userValidator.Validate(Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>()).Returns(new ValidationResult());
             }
-            return new CreateUserCommand(userValidator);
+            return new CreateUserCommand(userValidator, new UserAuditService());
         }
 
     }

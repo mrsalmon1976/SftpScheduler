@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using SftpScheduler.BLL.Commands.User;
+using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Exceptions;
 using SftpScheduler.BLL.Models;
 using SftpScheduler.BLL.Tests.Builders.Identity;
@@ -25,10 +26,10 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.User
             ICreateUserCommand createUserCommand = Substitute.For<ICreateUserCommand>();
             UserViewModel userViewModel = new SubstituteBuilder<UserViewModel>().WithRandomProperties().Build();
 
-            createUserCommand.ExecuteAsync(Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>()).Throws(new DataValidationException("exception", new ValidationResult(new string[] { "error" })));
+            createUserCommand.ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Throws(new DataValidationException("exception", new ValidationResult(new string[] { "error" })));
 
             IUserCreateOrchestrator userCreateOrchestrator = CreateOrchestrator(createUserCommand: createUserCommand);
-            var result = userCreateOrchestrator.Execute(userViewModel).Result as BadRequestObjectResult;
+            var result = userCreateOrchestrator.Execute(userViewModel, "tester").Result as BadRequestObjectResult;
 
             Assert.That(result, Is.Not.Null);
             Assert.That(result.Value, Is.InstanceOf<ValidationResult>());
@@ -41,7 +42,7 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.User
             UserViewModel userViewModel = new SubstituteBuilder<UserViewModel>().WithRandomProperties().Build();
 
             IUserCreateOrchestrator userCreateOrchestrator = CreateOrchestrator();
-            var result = userCreateOrchestrator.Execute(userViewModel).Result as OkObjectResult;
+            var result = userCreateOrchestrator.Execute(userViewModel, "tester").Result as OkObjectResult;
 
             Assert.That(result, Is.Not.Null);
             Assert.That(result.Value, Is.InstanceOf<UserViewModel>());
@@ -55,10 +56,10 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.User
             UserEntity userEntity = new SubstituteBuilder<UserEntity>().WithRandomProperties().WithProperty(x => x.Id, userId).Build();
 
             ICreateUserCommand createUserCommand = Substitute.For<ICreateUserCommand>();
-            createUserCommand.ExecuteAsync(Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>()).Returns(userEntity);
+            createUserCommand.ExecuteAsync(Arg.Any<IDbContext>(), Arg.Any<UserManager<UserEntity>>(), Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Returns(userEntity);
 
             IUserCreateOrchestrator userCreateOrchestrator = CreateOrchestrator(createUserCommand: createUserCommand);
-            var result = userCreateOrchestrator.Execute(userViewModel).Result as OkObjectResult;
+            var result = userCreateOrchestrator.Execute(userViewModel, "tester").Result as OkObjectResult;
 
             UserViewModel resultModel = result.Value as UserViewModel;
             Assert.That(resultModel, Is.Not.Null);
@@ -71,7 +72,7 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.User
             userManager ??= new UserManagerBuilder().Build();
             createUserCommand ??= Substitute.For<ICreateUserCommand>();
 
-            return new UserCreateOrchestrator(userManager, createUserCommand);
+            return new UserCreateOrchestrator(Substitute.For<IDbContextFactory>(), userManager, createUserCommand);
 
         }
 

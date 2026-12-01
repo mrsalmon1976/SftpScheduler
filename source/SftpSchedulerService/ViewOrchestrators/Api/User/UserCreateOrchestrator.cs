@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SftpScheduler.BLL.Commands.User;
+using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Exceptions;
 using SftpScheduler.BLL.Models;
 using SftpSchedulerService.Models.User;
@@ -9,21 +10,23 @@ namespace SftpSchedulerService.ViewOrchestrators.Api.User
 {
     public interface IUserCreateOrchestrator : IViewOrchestrator
     {
-        Task<IActionResult> Execute(UserViewModel userViewModel);
+        Task<IActionResult> Execute(UserViewModel userViewModel, string userName);
     }
 
     public class UserCreateOrchestrator : IUserCreateOrchestrator
     {
+        private readonly IDbContextFactory _dbContextFactory;
         private readonly UserManager<UserEntity> _userManager;
         private readonly ICreateUserCommand _createUserCommand;
 
-        public UserCreateOrchestrator(UserManager<UserEntity> userManager, ICreateUserCommand createUserCommand)
+        public UserCreateOrchestrator(IDbContextFactory dbContextFactory, UserManager<UserEntity> userManager, ICreateUserCommand createUserCommand)
         {
+            _dbContextFactory = dbContextFactory;
             _userManager = userManager;
             _createUserCommand = createUserCommand;
         }
 
-        public async Task<IActionResult> Execute(UserViewModel userViewModel)
+        public async Task<IActionResult> Execute(UserViewModel userViewModel, string userName)
         {
             UserEntity userEntity = new UserEntity()
             {
@@ -33,7 +36,12 @@ namespace SftpSchedulerService.ViewOrchestrators.Api.User
             string[] roles = { userViewModel.Role };
             try
             {
-                userEntity = await _createUserCommand.ExecuteAsync(_userManager, userEntity, userViewModel.Password, roles);
+                // no transaction here: Identity writes through its own EF connection, and an open SQLite
+                // write transaction on this connection would lock it out
+                using (IDbContext dbContext = _dbContextFactory.GetDefaultDbContext())
+                {
+                    userEntity = await _createUserCommand.ExecuteAsync(dbContext, _userManager, userEntity, userViewModel.Password, roles, userName);
+                }
             }
             catch (DataValidationException dve)
             {

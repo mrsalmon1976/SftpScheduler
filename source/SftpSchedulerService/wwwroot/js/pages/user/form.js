@@ -5,10 +5,25 @@
             isEdit: false,
             userId: '',
             user: new UserModel(),
+            auditLogs: [],
             submitButtonText: 'Create User'
         }
     },
     methods: {
+        formatDateTime(dt) {
+            return UiHelpers.formatDateTime(dt);
+        },
+        async loadAuditLogs() {
+
+            let result = await axios.get('/api/users/' + this.user.id + '/auditlogs')
+                .catch(err => {
+                    UiHelpers.showErrorToast('Error', '', err.message);
+                });
+
+            if (result) {
+                this.auditLogs = result.data;
+            }
+        },
         async loadUser() {
 
             let result = await axios.get('/api/users/' + this.user.id)
@@ -67,6 +82,7 @@
             this.isEdit = true;
             this.submitButtonText = 'Update User';
             this.loadUser();
+            this.loadAuditLogs();
         }
         else {
             this.isLoading = false;

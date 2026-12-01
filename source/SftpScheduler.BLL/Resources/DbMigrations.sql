@@ -165,3 +165,15 @@ CREATE INDEX IF NOT EXISTS IX_JobFileLog_StartDate ON JobFileLog (StartDate);
 
 
 
+--**-- User audit logs
+CREATE TABLE IF NOT EXISTS UserAuditLog (
+	Id INTEGER PRIMARY KEY,
+	UserId TEXT NOT NULL,
+	PropertyName TEXT NOT NULL,
+	FromValue TEXT NOT NULL,
+	ToValue TEXT NOT NULL,
+	UserName TEXT NOT NULL,
+	Created TEXT NOT NULL,
+	FOREIGN KEY(UserId) REFERENCES AspNetUsers(Id)
+);
+CREATE INDEX IF NOT EXISTS IX_UserAuditLog_UserId ON UserAuditLog (UserId);

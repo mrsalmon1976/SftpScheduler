@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using SftpScheduler.BLL.Commands.User;
+using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Exceptions;
 using SftpScheduler.BLL.Models;
 using SftpScheduler.BLL.Validators;
@@ -18,15 +19,18 @@ namespace SftpScheduler.BLL.Identity
         private readonly UserManager<UserEntity> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly ICreateUserCommand _createUserCommand;
+        private readonly IDbContextFactory _dbContextFactory;
         public const string DefaultAdminUserName = "admin";
         public const string DefaultAdminUserPassword = "admin";
+        public const string SystemUserName = "System";
 
-        public IdentityInitialiser(ILogger<IdentityInitialiser> logger, UserManager<UserEntity> userManager, RoleManager<IdentityRole> roleManager, ICreateUserCommand createUserCommand)
+        public IdentityInitialiser(ILogger<IdentityInitialiser> logger, UserManager<UserEntity> userManager, RoleManager<IdentityRole> roleManager, ICreateUserCommand createUserCommand, IDbContextFactory dbContextFactory)
         {
             _logger = logger;
             _userManager = userManager;
             _roleManager = roleManager;
             _createUserCommand = createUserCommand;
+            _dbContextFactory = dbContextFactory;
         }
 
         public virtual void Seed()
@@ -42,7 +46,10 @@ namespace SftpScheduler.BLL.Identity
                 {
                     UserName = DefaultAdminUserName
                 };
-                _createUserCommand.ExecuteAsync(_userManager, user, DefaultAdminUserPassword, new string[] { UserRoles.Admin }).GetAwaiter().GetResult();
+                using (IDbContext dbContext = _dbContextFactory.GetDefaultDbContext())
+                {
+                    _createUserCommand.ExecuteAsync(dbContext, _userManager, user, DefaultAdminUserPassword, new string[] { UserRoles.Admin }, SystemUserName).GetAwaiter().GetResult();
+                }
                 _logger.LogInformation($"User {DefaultAdminUserName} created");
             }
         }
