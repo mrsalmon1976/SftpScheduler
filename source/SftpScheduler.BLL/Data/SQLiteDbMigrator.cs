@@ -34,25 +34,7 @@ namespace SftpScheduler.BLL.Data
 
             using (IDbContext dbContext = _dbContextFactory.GetDefaultDbContext())
             {
-                string sqlFileContents = _resourceUtils.ReadResource("SftpScheduler.BLL.Resources.DbMigrations.sql");
-                IEnumerable<string> sqlStatements = Regex.Split(sqlFileContents, "--\\*\\*").Select(x => x.Trim()).Where(x => x.Length > 0);
-                foreach (string sql in sqlStatements)
-                {
-                    try
-                    {
-                        dbContext.ExecuteNonQueryAsync(sql).GetAwaiter().GetResult();
-                    }
-                    catch (SQLiteException ex)
-                    {
-                        // SQLite doesn't allow for ALTER IF EXISTS, so we just ignore duplicate column names
-                        if (ex.Message.Contains("duplicate column name"))
-                        {
-                            continue;
-                        }
-                        throw;
-                    }
-                }
-
+                this.ExecuteMigrationScript(dbContext, "SftpScheduler.BLL.Resources.DbMigrations.sql");
             }
         }
 
@@ -70,6 +52,30 @@ namespace SftpScheduler.BLL.Data
                 string sql = _resourceUtils.ReadResource("SftpScheduler.BLL.Resources.Quartz.sql");
                 dbContext.ExecuteNonQueryAsync(sql).GetAwaiter().GetResult();
 
+                // schema changes introduced by Quartz library updates
+                this.ExecuteMigrationScript(dbContext, "SftpScheduler.BLL.Resources.QuartzMigrations.sql");
+            }
+        }
+
+        private void ExecuteMigrationScript(IDbContext dbContext, string resourceName)
+        {
+            string sqlFileContents = _resourceUtils.ReadResource(resourceName);
+            IEnumerable<string> sqlStatements = Regex.Split(sqlFileContents, "--\\*\\*").Select(x => x.Trim()).Where(x => x.Length > 0);
+            foreach (string sql in sqlStatements)
+            {
+                try
+                {
+                    dbContext.ExecuteNonQueryAsync(sql).GetAwaiter().GetResult();
+                }
+                catch (SQLiteException ex)
+                {
+                    // SQLite doesn't allow for ALTER IF EXISTS, so we just ignore duplicate column names
+                    if (ex.Message.Contains("duplicate column name"))
+                    {
+                        continue;
+                    }
+                    throw;
+                }
             }
         }
 

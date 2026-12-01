@@ -173,5 +173,26 @@ namespace SftpScheduler.BLL.Tests.Data
 
         }
 
+        [TestCase("QRTZ_TRIGGERS", "MISFIRE_ORIG_FIRE_TIME")]
+        [TestCase("QRTZ_TRIGGERS", "EXECUTION_GROUP")]
+        [TestCase("QRTZ_TRIGGERS", "PREFERRED_NODE")]
+        [TestCase("QRTZ_TRIGGERS", "PREFERRED_NODE_AUTO")]
+        [TestCase("QRTZ_FIRED_TRIGGERS", "EXECUTION_GROUP")]
+        public void InitialiseQuartzDb_Integration_RunTwice_MigrationColumnsExist(string tableName, string columnName)
+        {
+            IDbContextFactory dbContextFactory = new DbContextFactory(_dbPath, _dbPath);
+            IDbMigrator dbMigrator = new SQLiteDbMigrator(dbContextFactory, new ResourceUtils());
+
+            // run twice to ensure the migrations are safe to re-run on an existing database
+            dbMigrator.InitialiseQuartzDb(_quartzPath);
+            dbMigrator.InitialiseQuartzDb(_quartzPath);
+
+            using (var dbContext = new SQLiteDbContext(_quartzPath))
+            {
+                string sql = String.Format("SELECT {0} from {1} LIMIT 1", columnName, tableName);
+                dbContext.ExecuteNonQueryAsync(sql).GetAwaiter().GetResult();
+            }
+        }
+
     }
 }
