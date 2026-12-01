@@ -98,6 +98,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 RemoteArchivePath = jobEntity.RemoteArchivePath,
                 FileMask = jobEntity.FileMask ?? String.Empty,
                 TransferMode = jobEntity.TransferMode,
+                LocalPrefix = jobEntity.LocalPrefix,
                 Recursive = jobEntity.Recursive
             };
             options.LocalCopyPaths.AddRange((jobEntity.LocalCopyPaths ?? String.Empty).Split(';').Where(x => x.Length > 0));

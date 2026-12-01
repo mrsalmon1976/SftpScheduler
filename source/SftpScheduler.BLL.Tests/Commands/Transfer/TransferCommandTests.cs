@@ -187,6 +187,7 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
             Assert.That(optionsReceived.FileMask, Is.EqualTo(jobEntity.FileMask));
             Assert.That(optionsReceived.TransferMode, Is.EqualTo(jobEntity.TransferMode));
             Assert.That(optionsReceived.IgnoreFileMasks, Is.EquivalentTo(IgnoreFileMaskUtils.Parse(jobEntity.IgnoreFileMasks)));
+            Assert.That(optionsReceived.LocalPrefix, Is.EqualTo(jobEntity.LocalPrefix));
             Assert.That(optionsReceived.Recursive, Is.EqualTo(jobEntity.Recursive));
         }
 

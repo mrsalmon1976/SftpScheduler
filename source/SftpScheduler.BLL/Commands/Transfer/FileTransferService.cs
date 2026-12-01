@@ -83,7 +83,10 @@ namespace SftpScheduler.BLL.Commands.Transfer
                     _dirUtility.EnsureExists(localFolder);
                 }
 
-                string localFilePath = Path.Combine(localFolder, fileName);
+                // never overwrite an existing local file - if one exists with the same name, download to a numerically suffixed name
+                string fileNameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
+                string extension = Path.GetExtension(fileName);
+                string localFilePath = GetUniqueFileName(localFolder, fileNameWithoutExt, String.Empty, extension);
                 DateTime startDate = _dateTimeProvider.Now;
 
 				// get the files - note that if options.DeleteAfterDownload is set to true, the file will automatically be deleted by the client
@@ -94,6 +97,20 @@ namespace SftpScheduler.BLL.Commands.Transfer
                     continue;
                 }
                 _logger.LogInformation("Downloaded file {remoteFileName} to {localPath}", remoteFile.FullName, localFilePath);
+
+                // local copies are named from the remote (or prefixed) name, with their own numerical suffix if needed
+                string copyFileNameWithoutExt = fileNameWithoutExt;
+
+                // if a prefix has been set, rename the downloaded local file with the prefix
+                if (!String.IsNullOrEmpty(options.LocalPrefix))
+                {
+                    // based on the remote file name, so a file downloaded to a suffixed name doesn't end up double-suffixed
+                    copyFileNameWithoutExt = $"{ResolveLocalPrefix(options.LocalPrefix)}{fileNameWithoutExt}";
+                    string prefixedFilePath = GetUniqueFileName(localFolder, copyFileNameWithoutExt, String.Empty, extension);
+                    _fileUtility.Move(localFilePath, prefixedFilePath, false);
+                    _logger.LogInformation("Downloaded file {localPath} renamed to {prefixedFilePath}", localFilePath, prefixedFilePath);
+                    localFilePath = prefixedFilePath;
+                }
 
                 // archive file remotely
                 if (!options.DeleteAfterDownload)
@@ -118,9 +135,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
                         copyFolder = Path.Combine(localCopyPath, ToLocalRelativePath(relativeFolder));
                         _dirUtility.EnsureExists(copyFolder);
                     }
-                    string fileNameWithoutExt = Path.GetFileNameWithoutExtension(localFilePath);
-                    string extension = Path.GetExtension(localFilePath);
-                    string fileCopyPath = GetUniqueFileName(copyFolder, fileNameWithoutExt, String.Empty, extension);
+                    string fileCopyPath = GetUniqueFileName(copyFolder, copyFileNameWithoutExt, String.Empty, extension);
                     _fileUtility.Copy(localFilePath, fileCopyPath);
                 }
 
@@ -212,15 +227,7 @@ namespace SftpScheduler.BLL.Commands.Transfer
                 // if a prefix has been set, update the file name with the prefix
                 if (!String.IsNullOrEmpty(options.LocalPrefix))
                 {
-                    string prefix = options.LocalPrefix ?? String.Empty;
-                    const string format = "0#";
-                    prefix = prefix.Replace("{YEAR}", _dateTimeProvider.Now.Year.ToString(), StringComparison.OrdinalIgnoreCase);
-                    prefix = prefix.Replace("{MONTH}", _dateTimeProvider.Now.Month.ToString(format), StringComparison.OrdinalIgnoreCase);
-                    prefix = prefix.Replace("{DAY}", _dateTimeProvider.Now.Day.ToString(format), StringComparison.OrdinalIgnoreCase);
-                    prefix = prefix.Replace("{HOUR}", _dateTimeProvider.Now.Hour.ToString(format), StringComparison.OrdinalIgnoreCase);
-                    prefix = prefix.Replace("{MINUTE}", _dateTimeProvider.Now.Minute.ToString(format), StringComparison.OrdinalIgnoreCase);
-                    prefix = prefix.Replace("{SECOND}", _dateTimeProvider.Now.Second.ToString(format), StringComparison.OrdinalIgnoreCase);
-                    fileNameWithoutExt = $"{prefix}{fileNameWithoutExt}";
+                    fileNameWithoutExt = $"{ResolveLocalPrefix(options.LocalPrefix)}{fileNameWithoutExt}";
                 }
 
                 // if we are not moving the file out, then rename with a ".uploaded" so we don't try and upload again
@@ -340,14 +347,32 @@ namespace SftpScheduler.BLL.Commands.Transfer
             return Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
 
+        /// <summary>
+        /// Replaces the case-insensitive date variables ({YEAR}, {MONTH}, {DAY}, {HOUR}, {MINUTE}, {SECOND}) in a local prefix
+        /// with the current date/time.
+        /// </summary>
+        private string ResolveLocalPrefix(string localPrefix)
+        {
+            const string format = "0#";
+            DateTime now = _dateTimeProvider.Now;
+            string prefix = localPrefix;
+            prefix = prefix.Replace("{YEAR}", now.Year.ToString(), StringComparison.OrdinalIgnoreCase);
+            prefix = prefix.Replace("{MONTH}", now.Month.ToString(format), StringComparison.OrdinalIgnoreCase);
+            prefix = prefix.Replace("{DAY}", now.Day.ToString(format), StringComparison.OrdinalIgnoreCase);
+            prefix = prefix.Replace("{HOUR}", now.Hour.ToString(format), StringComparison.OrdinalIgnoreCase);
+            prefix = prefix.Replace("{MINUTE}", now.Minute.ToString(format), StringComparison.OrdinalIgnoreCase);
+            prefix = prefix.Replace("{SECOND}", now.Second.ToString(format), StringComparison.OrdinalIgnoreCase);
+            return prefix;
+        }
+
         private string GetUniqueFileName(string? folder, string fileName, string fileNameSuffix, string extension)
         {
-            string destFilePath = $"{folder}\\{fileName}{fileNameSuffix}{extension}";
+            string destFilePath = Path.Combine(folder ?? String.Empty, $"{fileName}{fileNameSuffix}{extension}");
             int fileSuffix = 1;
 
             while (_fileUtility.Exists(destFilePath))
             {
-                destFilePath = $"{folder}\\{fileName}{fileNameSuffix}_{fileSuffix}{extension}";
+                destFilePath = Path.Combine(folder ?? String.Empty, $"{fileName}{fileNameSuffix}_{fileSuffix}{extension}");
                 fileSuffix++;
             }
 

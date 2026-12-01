@@ -31,6 +31,11 @@ namespace SftpScheduler.BLL.Models
 
         public List<string> LocalCopyPaths { get; private set; }
 
+        /// <summary>
+        /// When set, downloaded local files are renamed with this prefix (supports date variables such as {YEAR}).
+        /// </summary>
+        public string? LocalPrefix { get; set; }
+
         public string FileMask { get; set; }
 
         public TransferMode TransferMode { get; set; }

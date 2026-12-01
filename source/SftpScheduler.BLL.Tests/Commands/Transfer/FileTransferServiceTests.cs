@@ -204,6 +204,180 @@ namespace SftpScheduler.BLL.Tests.Commands.Transfer
         }
 
         [Test]
+        public void DownloadFiles_NoLocalPrefix_LocalFileNotRenamed()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: true);
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            var remoteFiles = this.CreateRemoteFileList(1, options.RemotePath, false);
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(remoteFiles);
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            // execute
+            IFileUtility fileWrap = Substitute.For<IFileUtility>();
+            IFileTransferService fileTransferService = CreateFileTransferService(fileWrap: fileWrap);
+            fileTransferService.DownloadFiles(sessionWrapper, dbContext, options);
+
+            // assert
+            fileWrap.DidNotReceive().Move(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
+        }
+
+        [TestCase("aaa_")]
+        [TestCase("{YEAR}_")]
+        [TestCase("{YEAR}{MONTH}_")]
+        [TestCase("{DAY}_")]
+        [TestCase("{HOUR}{minute}{SECOND}-")]
+        public void DownloadFiles_LocalPrefix_LocalFileRenamedWithPrefix(string localPrefix)
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: true);
+            options.LocalPrefix = localPrefix;
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            var remoteFiles = this.CreateRemoteFileList(1, options.RemotePath, false);
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(remoteFiles);
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            IDateTimeProvider dateTimeProvider = Substitute.For<IDateTimeProvider>();
+            DateTime now = DateTime.Now;
+            dateTimeProvider.Now.Returns(now);
+
+            string fileName = remoteFiles[0].Name;
+            string downloadedPath = Path.Combine(options.LocalPath, fileName);
+            string expectedRename = ReplacePrefixDateVariables(now, $"{options.LocalPath}\\{localPrefix}{fileName}");
+
+            // execute
+            IFileUtility fileWrap = Substitute.For<IFileUtility>();
+            IFileTransferService fileTransferService = CreateFileTransferService(fileWrap: fileWrap, dateTimeProvider: dateTimeProvider);
+            fileTransferService.DownloadFiles(sessionWrapper, dbContext, options);
+
+            // assert - file downloaded with original name, then renamed with the prefix
+            sessionWrapper.Received(1).GetFiles(remoteFiles[0].FullName, downloadedPath, options);
+            fileWrap.Received(1).Move(downloadedPath, expectedRename, false);
+        }
+
+        [Test]
+        public void DownloadFiles_LocalPrefixFileExists_RenamedToUniqueName()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: true);
+            options.LocalPrefix = "pre_";
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            var remoteFiles = this.CreateRemoteFileList(1, options.RemotePath, false);
+            remoteFiles[0].Name = "data.csv";
+            remoteFiles[0].FullName = options.RemotePath + remoteFiles[0].Name;
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(remoteFiles);
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            IFileUtility fileWrap = Substitute.For<IFileUtility>();
+            fileWrap.Exists($"{options.LocalPath}\\pre_data.csv").Returns(true);
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(fileWrap: fileWrap);
+            fileTransferService.DownloadFiles(sessionWrapper, dbContext, options);
+
+            // assert
+            fileWrap.Received(1).Move(Path.Combine(options.LocalPath, "data.csv"), $"{options.LocalPath}\\pre_data_1.csv", false);
+        }
+
+        [Test]
+        public void DownloadFiles_LocalFileExists_DownloadedToNumericallySuffixedName()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: true);
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            var remoteFiles = this.CreateRemoteFileList(1, options.RemotePath, false);
+            remoteFiles[0].Name = "data.csv";
+            remoteFiles[0].FullName = options.RemotePath + remoteFiles[0].Name;
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(remoteFiles);
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            IFileUtility fileWrap = Substitute.For<IFileUtility>();
+            fileWrap.Exists(Path.Combine(options.LocalPath, "data.csv")).Returns(true);
+            fileWrap.Exists(Path.Combine(options.LocalPath, "data_1.csv")).Returns(true);
+
+            ICreateJobFileLogCommand createJobFileLogCommand = Substitute.For<ICreateJobFileLogCommand>();
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(fileWrap: fileWrap, createJobFileLogCommand: createJobFileLogCommand);
+            fileTransferService.DownloadFiles(sessionWrapper, dbContext, options);
+
+            // assert - existing files not overwritten, file log keeps the remote file name
+            sessionWrapper.Received(1).GetFiles(remoteFiles[0].FullName, Path.Combine(options.LocalPath, "data_2.csv"), options);
+            sessionWrapper.DidNotReceive().GetFiles(Arg.Any<string>(), Path.Combine(options.LocalPath, "data.csv"), Arg.Any<DownloadOptions>());
+            createJobFileLogCommand.Received(1).ExecuteAsync(dbContext, Arg.Is<JobFileLogEntity>(x => x.FileName == "data.csv"));
+        }
+
+        [Test]
+        public void DownloadFiles_LocalFileExistsWithLocalPrefix_PrefixedNameBasedOnRemoteName()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: true);
+            options.LocalPrefix = "pre_";
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            var remoteFiles = this.CreateRemoteFileList(1, options.RemotePath, false);
+            remoteFiles[0].Name = "data.csv";
+            remoteFiles[0].FullName = options.RemotePath + remoteFiles[0].Name;
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(remoteFiles);
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            IFileUtility fileWrap = Substitute.For<IFileUtility>();
+            fileWrap.Exists(Path.Combine(options.LocalPath, "data.csv")).Returns(true);
+
+            // execute
+            IFileTransferService fileTransferService = CreateFileTransferService(fileWrap: fileWrap);
+            fileTransferService.DownloadFiles(sessionWrapper, dbContext, options);
+
+            // assert - downloaded to the suffixed name, then renamed to the prefixed remote name (not pre_data_1.csv)
+            sessionWrapper.Received(1).GetFiles(remoteFiles[0].FullName, Path.Combine(options.LocalPath, "data_1.csv"), options);
+            fileWrap.Received(1).Move(Path.Combine(options.LocalPath, "data_1.csv"), Path.Combine(options.LocalPath, "pre_data.csv"), false);
+        }
+
+        [Test]
+        public void DownloadFiles_LocalPrefixWithLocalCopies_CopiesUsePrefixedName()
+        {
+            // setup
+            DownloadOptions options = CreateDownloadOptions(deleteAfterDownload: true);
+            options.LocalPrefix = "pre_";
+            string localCopyFolder = $"C:\\Temp\\{Path.GetRandomFileName()}";
+            options.LocalCopyPaths.Add(localCopyFolder);
+
+            ISessionWrapper sessionWrapper = Substitute.For<ISessionWrapper>();
+            IDbContext dbContext = Substitute.For<IDbContext>();
+
+            var remoteFiles = this.CreateRemoteFileList(1, options.RemotePath, false);
+            remoteFiles[0].Name = "data.csv";
+            remoteFiles[0].FullName = options.RemotePath + remoteFiles[0].Name;
+            sessionWrapper.ListDirectory(options.RemotePath).Returns(remoteFiles);
+            sessionWrapper.GetFiles(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DownloadOptions>()).Returns(1);
+
+            ICreateJobFileLogCommand createJobFileLogCommand = Substitute.For<ICreateJobFileLogCommand>();
+
+            // execute
+            IFileUtility fileWrap = Substitute.For<IFileUtility>();
+            IFileTransferService fileTransferService = CreateFileTransferService(fileWrap: fileWrap, createJobFileLogCommand: createJobFileLogCommand);
+            fileTransferService.DownloadFiles(sessionWrapper, dbContext, options);
+
+            // assert - copy taken from the renamed file, file log keeps the remote file name
+            fileWrap.Received(1).Copy($"{options.LocalPath}\\pre_data.csv", $"{localCopyFolder}\\pre_data.csv");
+            createJobFileLogCommand.Received(1).ExecuteAsync(dbContext, Arg.Is<JobFileLogEntity>(x => x.FileName == "data.csv"));
+        }
+
+        [Test]
         public void DownloadFiles_FilesMatchIgnoreMasks_IgnoredFilesNotDownloaded()
         {
             // setup
