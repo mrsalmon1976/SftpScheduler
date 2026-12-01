@@ -1,10 +1,17 @@
 ﻿createApp({
     data() {
         return {
+            filter: '',
+            filteredHosts: [],
             hosts: [],
             isLoading: true,
             selectedHost: new HostModel()
         }
+    },
+    watch: {
+        filter: UiHelpers.debounce(function (text) {
+            this.updateFilter();
+        }, 100)
     },
     methods: {
         async deleteHost(hostIdHash) {
@@ -37,6 +44,7 @@
                 });
 
             this.hosts = result.data;
+            this.updateFilter();
             this.isLoading = false;
 
         },
@@ -50,6 +58,17 @@
             this.selectedHost = host;
             $('#modal-delete-host').modal();
 
+        },
+        updateFilter() {
+
+            if (this.filter.length == 0) {
+                this.filteredHosts = this.hosts;
+            }
+            else {
+                var text = this.filter.toLowerCase();
+                this.filteredHosts = this.hosts.filter((el) =>
+                    (el.name || '').toLowerCase().includes(text) || (el.host || '').toLowerCase().includes(text));
+            }
         }
     },
     mounted: function () {

@@ -17,6 +17,14 @@
             <div v-if="hosts.length == 0">
                 No hosts have been created.
             </div>
+            <form v-if="hosts.length > 0" class="form-horizontal">
+                <div class="form-group row">
+                    <label for="filter" class="col-sm-1 col-form-label">Filter</label>
+                    <div class="col-sm-3">
+                        <input id="filter" v-model="filter" type="text" class="form-control" />
+                    </div>
+                </div>
+            </form>
             <table v-if="hosts.length > 0" class="table table-bordered">
                 <thead>
                     <tr>
@@ -28,7 +36,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="host in hosts">
+                    <tr v-for="host in filteredHosts">
                         <td><a :href="'/hosts/' + host.hashId">{{ host.name }}</a></td>
                         <td>{{ host.host }}</td>
                         <td>{{ host.protocolName }}</td>
