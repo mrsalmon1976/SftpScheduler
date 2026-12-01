@@ -14,6 +14,8 @@
 
         public int Port { get; set; }
 
+        public int FileLogRetentionDays { get; set; }
+
         public string SmtpHost { get; set; } = String.Empty;
 
         public int SmtpPort { get; set; }

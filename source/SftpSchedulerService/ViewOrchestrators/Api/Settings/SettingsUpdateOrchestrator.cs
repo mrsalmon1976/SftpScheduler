@@ -75,6 +75,8 @@ namespace SftpSchedulerService.ViewOrchestrators.Api.Settings
             }
 
             // run in all the simple settings - these will only update if their value has changed
+            // (the file log cleanup job reads the retention value each time it runs, so it does not need rescheduling)
+            await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.FileLogRetentionDays, currentStoredSettings.FileLogRetentionDays, globalSettingsViewModel.FileLogRetentionDays);
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpHost, currentStoredSettings.SmtpHost, globalSettingsViewModel.SmtpHost);
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpPort, currentStoredSettings.SmtpPort, globalSettingsViewModel.SmtpPort);
             await _globalUserSettingProvider.UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpUserName, currentStoredSettings.SmtpUserName, globalSettingsViewModel.SmtpUserName);

@@ -122,6 +122,7 @@ try
     {
         app.InitialiseDatabase(appSettings);
         app.InitialiseDigestJob();
+        app.InitialiseFileLogCleanupJob();
     }
 
     app.Run();

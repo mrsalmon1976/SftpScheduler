@@ -48,7 +48,7 @@
                         <div class="alert alert-info alert-dismissible">
                             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
                             <h5><i class="icon fas fa-info"></i> Alert!</h5>
-                            Changing any of these values will require a restart of the SftpScheduler service.  If the service fails to
+                            Changing the concurrent jobs, port or certificate values will require a restart of the SftpScheduler service.  If the service fails to
                             start after changing these values, check the error logs for the reason and manually change the values in the
                             startup.settings.json file in the Data folder.
                         </div>
@@ -88,6 +88,16 @@
                                 <input type="password" v-model="settings.certificatePassword" size="5" maxlength="256" class="form-control" id="settings-certificate-password" autocomplete="false">
                                 <span class="feedback">
                                     The password accompanying the certificate path.
+                                </span>
+                            </div>
+                        </div>
+                        <div class="form-group row">
+                            <label for="settings-file-log-retention-days" class="col-sm-2 col-form-label">File Log Retention (days)</label>
+                            <div class="col-sm-4">
+                                <input type="number" v-model="settings.fileLogRetentionDays" @@blur="settings.validateFileLogRetentionDays()" min="0" step="1" class="form-control" id="settings-file-log-retention-days" autocomplete="false">
+                                <span v-if="!settings.isFileLogRetentionDaysValid" class="error invalid-feedback">Please provide 0 or a positive whole number<br /></span>
+                                <span class="feedback">
+                                    The number of days file transfer logs are kept for.  Older logs are deleted daily at 23:00.  Set to 0 to keep logs forever.  Default is 365.  No restart is required.
                                 </span>
                             </div>
                         </div>

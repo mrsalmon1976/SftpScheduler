@@ -151,6 +151,51 @@ namespace SftpScheduler.BLL.Tests.Config
 
 		#endregion
 
+		#region FileLogRetentionDays
+
+		[Test]
+		public void FileLogRetentionDays_SettingDoesNotExist_ReturnsDefault()
+		{
+			// setup
+			IEnumerable<GlobalUserSettingEntity> settingEntities = Enumerable.Empty<GlobalUserSettingEntity>();
+
+			IDbContext dbContext = new SubstituteBuilder<IDbContext>().Build();
+			GlobalUserSettingRepository settingRepo = new SubstituteBuilder<GlobalUserSettingRepository>().Build();
+			settingRepo.GetAllAsync(dbContext).Returns(settingEntities);
+
+			// execute
+			IGlobalUserSettingProvider provider = CreateProvider(dbContext: dbContext, globalUserSettingRepo: settingRepo);
+			int result = provider.FileLogRetentionDays;
+
+			// assert
+			Assert.That(result, Is.EqualTo(365));
+			Assert.That(result, Is.EqualTo(GlobalUserSettingProvider.DefaultFileLogRetentionDays));
+		}
+
+		[TestCase(0)]
+		[TestCase(30)]
+		[TestCase(3650)]
+		public void FileLogRetentionDays_SettingExists_ReturnsStoredValue(int retentionDays)
+		{
+			// setup
+			List<GlobalUserSettingEntity> settingEntities = new List<GlobalUserSettingEntity>() {
+				new GlobalUserSettingEntity(GlobalUserSettingKey.FileLogRetentionDays, retentionDays.ToString())
+			};
+
+			IDbContext dbContext = new SubstituteBuilder<IDbContext>().Build();
+			GlobalUserSettingRepository settingRepo = new SubstituteBuilder<GlobalUserSettingRepository>().Build();
+			settingRepo.GetAllAsync(dbContext).Returns(settingEntities);
+
+			// execute
+			IGlobalUserSettingProvider provider = CreateProvider(dbContext: dbContext, globalUserSettingRepo: settingRepo);
+			int result = provider.FileLogRetentionDays;
+
+			// assert
+			Assert.That(result, Is.EqualTo(retentionDays));
+		}
+
+		#endregion
+
 		#region UpdateChangedValue
 
 		[TestCase(GlobalUserSettingKey.SmtpUserName)]

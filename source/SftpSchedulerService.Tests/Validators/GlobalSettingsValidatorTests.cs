@@ -144,6 +144,19 @@ namespace SftpSchedulerService.Tests.Validators
             certificateProvider.Received(1).LoadCertificate(CertificatePath, "secret");
         }
 
+        [TestCase(-1, false)]
+        [TestCase(Int32.MinValue, false)]
+        [TestCase(0, true)]
+        [TestCase(1, true)]
+        [TestCase(365, true)]
+        [TestCase(Int32.MaxValue, true)]
+        public void Validate_FileLogRetentionDays(int value, bool expectedValid)
+        {
+            var settings = CreateValidSettings();
+            settings.FileLogRetentionDays = value;
+            AssertResult(CreateValidator().Validate(settings), expectedValid, "File log retention days must be 0 (keep forever) or a positive whole number");
+        }
+
         #endregion
 
         #region SMTP
@@ -265,6 +278,7 @@ namespace SftpSchedulerService.Tests.Validators
                 Port = 8642,
                 CertificatePath = "",
                 CertificatePassword = "",
+                FileLogRetentionDays = 365,
                 SmtpHost = "mail.example.com",
                 SmtpPort = 25,
                 SmtpUserName = "user",

@@ -19,6 +19,16 @@ cd deployment
 .\build.ps1  # prompts for version number, outputs SftpScheduler_v{version}.zip
 ```
 
+### Minify JavaScript
+The `.min.js` files under `source/SftpSchedulerService/wwwroot/js` are committed, and production serves them instead of the source files. Whenever you change a source `.js` file listed in `source/SftpSchedulerService/bundleconfig.json`, regenerate its `.min.js` and syntax-check the output:
+```bash
+# requires terser installed globally: npm install -g terser
+cd source/SftpSchedulerService/wwwroot/js
+terser models/settings.js -c -m -o models/settings.min.js
+node --check models/settings.min.js
+```
+Use the global `terser` command, not `npx`. Look up which output file each source file maps to in `bundleconfig.json`. A stale `.min.js` breaks features silently in production.
+
 ### Run Tests
 ```bash
 # All tests

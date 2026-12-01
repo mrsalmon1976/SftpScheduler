@@ -53,6 +53,8 @@ namespace SftpSchedulerService.BootStrapping
             services.AddScoped<ICreateJobLogCommand, CreateJobLogCommand>();
 			services.AddScoped<ICreateJobFileLogCommand, CreateJobFileLogCommand>();
 			services.AddScoped<IDeleteJobCommand, DeleteJobCommand>();
+			services.AddScoped<IDeleteJobFileLogsCommand, DeleteJobFileLogsCommand>();
+			services.AddScoped<IScheduleFileLogCleanupJobCommand, ScheduleFileLogCleanupJobCommand>();
 
             services.AddScoped<ICreateUserCommand, CreateUserCommand>();
             services.AddScoped<IUpdateUserCommand, UpdateUserCommand>();

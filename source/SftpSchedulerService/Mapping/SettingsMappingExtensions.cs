@@ -17,6 +17,7 @@ namespace SftpSchedulerService.Mapping
             viewModel.SmtpEnableSsl = from.SmtpEnableSsl;
             viewModel.SmtpFromName = from.SmtpFromName;
             viewModel.SmtpFromEmail = from.SmtpFromEmail;
+            viewModel.FileLogRetentionDays = from.FileLogRetentionDays;
         }
 
         public static void PopulateFrom(this GlobalSettingsViewModel viewModel, StartupSettings from)

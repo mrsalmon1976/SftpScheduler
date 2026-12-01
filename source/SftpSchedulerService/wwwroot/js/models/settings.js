@@ -7,6 +7,7 @@
         this.port = 8642;
         this.certificatePath = '';
         this.certificatePassword = '';
+        this.fileLogRetentionDays = 365;
 
         this.smtpHost = '';
         this.smtpPort = 25;
@@ -20,6 +21,7 @@
         this.isMaxConcurrentJobsValid = true;
         this.isPortValid = true;
         this.isCertificatePathValid = true;
+        this.isFileLogRetentionDaysValid = true;
         this.isSmtpHostValid = true;
         this.isSmtpPortValid = true;
         this.isSmtpFromEmailValid = true;
@@ -38,6 +40,7 @@
         if (!this.validateMaxConcurrentJobs()) errors.push('Concurrent jobs must be between 1 and 20');
         if (!this.validatePort()) errors.push('Port must be between 1 and 49151');
         if (!this.validateCertificatePath()) errors.push('Certificate path must be an absolute path');
+        if (!this.validateFileLogRetentionDays()) errors.push('File log retention days must be 0 (keep forever) or a positive whole number');
         if (!this.validateSmtpHost()) errors.push('SMTP host must be a valid host name or IP address');
         if (!this.validateSmtpPort()) errors.push('SMTP port must be between 1 and 65535');
         if (!this.validateSmtpFromEmail()) {
@@ -49,7 +52,7 @@
     }
 
     isGeneralTabValid = function () {
-        return this.isMaxConcurrentJobsValid && this.isPortValid && this.isCertificatePathValid;
+        return this.isMaxConcurrentJobsValid && this.isPortValid && this.isCertificatePathValid && this.isFileLogRetentionDaysValid;
     }
 
     isSmtpTabValid = function () {
@@ -75,6 +78,12 @@
     validateCertificatePath = function () {
         this.isCertificatePathValid = (this.isBlank(this.certificatePath) || /^([a-zA-Z]:\\|\\\\[^\\]+\\)/.test(this.certificatePath));
         return this.isCertificatePathValid;
+    }
+
+    // 0 means logs are kept forever
+    validateFileLogRetentionDays = function () {
+        this.isFileLogRetentionDaysValid = this.isIntegerInRange(this.fileLogRetentionDays, 0, 2147483647);
+        return this.isFileLogRetentionDaysValid;
     }
 
     // blank is allowed (no SMTP); otherwise must be a host name (e.g. mail or mail.domain.com) or IPv4 address

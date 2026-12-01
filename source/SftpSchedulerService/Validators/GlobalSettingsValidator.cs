@@ -24,6 +24,7 @@ namespace SftpSchedulerService.Validators
         public const int MaxSmtpPort = 65535;
         public const int MinDigestTime = 0;
         public const int MaxDigestTime = 23;
+        public const int MinFileLogRetentionDays = 0;
 
         private readonly ILogger<GlobalSettingsValidator> _logger;
         private readonly IFileUtility _fileUtility;
@@ -54,6 +55,10 @@ namespace SftpSchedulerService.Validators
                 errors.Add($"Port must be between {MinPort} and {MaxPort}");
             }
             ValidateCertificate(settings, errors);
+            if (settings.FileLogRetentionDays < MinFileLogRetentionDays)
+            {
+                errors.Add("File log retention days must be 0 (keep forever) or a positive whole number");
+            }
 
             // SMTP settings
             string smtpHost = settings.SmtpHost ?? String.Empty;

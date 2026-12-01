@@ -28,6 +28,7 @@ namespace SftpSchedulerService.Tests.Mapping
             Assert.That(viewModel.SmtpEnableSsl, Is.EqualTo(provider.SmtpEnableSsl));
             Assert.That(viewModel.SmtpFromName, Is.EqualTo(provider.SmtpFromName));
             Assert.That(viewModel.SmtpFromEmail, Is.EqualTo(provider.SmtpFromEmail));
+            Assert.That(viewModel.FileLogRetentionDays, Is.EqualTo(provider.FileLogRetentionDays));
         }
 
         [Test]

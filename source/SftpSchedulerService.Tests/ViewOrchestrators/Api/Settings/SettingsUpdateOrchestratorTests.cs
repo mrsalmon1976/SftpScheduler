@@ -410,6 +410,26 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Settings
 			globalUserSettingProvider.Received(1).UpdateChangedValue(dbContext, GlobalUserSettingKey.SmtpFromEmail, globalUserSettingProvider.SmtpFromEmail, globalSettingsViewModel.SmtpFromEmail);
 		}
 
+		[Test]
+		public void Execute_FileLogRetentionDaysChanged_IsUpdated()
+		{
+			// setup
+			IDbContext dbContext = new SubstituteBuilder<IDbContext>().Build();
+			IStartupSettingProvider startupSettingProvider = new SubstituteBuilder<IStartupSettingProvider>().Build();
+			startupSettingProvider.Load().Returns(new StartupSettings());
+			IGlobalUserSettingProvider globalUserSettingProvider = new SubstituteBuilder<IGlobalUserSettingProvider>()
+				.WithProperty(x => x.FileLogRetentionDays, 365)
+				.Build();
+			GlobalSettingsViewModel globalSettingsViewModel = new SubstituteBuilder<GlobalSettingsViewModel>().WithProperty(x => x.FileLogRetentionDays, 0).Build();
+
+			// execute
+			var orchestrator = CreateOrchestrator(dbContext: dbContext, globalUserSettingProvider: globalUserSettingProvider, startupSettingProvider: startupSettingProvider);
+			orchestrator.Execute(globalSettingsViewModel);
+
+			// assert
+			globalUserSettingProvider.Received(1).UpdateChangedValue(dbContext, GlobalUserSettingKey.FileLogRetentionDays, 365, 0);
+		}
+
 		private ISettingsUpdateOrchestrator CreateOrchestrator(IDbContext? dbContext = null
 			, IGlobalUserSettingProvider? globalUserSettingProvider = null
 			, IStartupSettingProvider? startupSettingProvider = null

@@ -30,6 +30,11 @@ namespace SftpScheduler.BLL.Config
 
 		string SmtpFromEmail { get; set; }
 
+		/// <summary>
+		/// Number of days file transfer logs are kept for.  A value of 0 means logs are never deleted.
+		/// </summary>
+		int FileLogRetentionDays { get; set; }
+
 		MailMessage BuildDefaultMailMessage();
 
 		SmtpHost BuildSmtpHostFromSettings();
@@ -58,6 +63,8 @@ namespace SftpScheduler.BLL.Config
 		public const int DefaultDigestTime = 17;
 
 		public const int DefaultSmtpPort = 25;
+
+		public const int DefaultFileLogRetentionDays = 365;
 
 		public GlobalUserSettingProvider(ILogger<GlobalUserSettingProvider> logger, IDbContextFactory dbContextFactory, IEncryptionProvider encryptionProvider, IUpsertGlobalUserSettingCommand upsertGlobalUserSettingCommand, GlobalUserSettingRepository globalUserSettingRepository)
 		{
@@ -88,6 +95,8 @@ namespace SftpScheduler.BLL.Config
 		public string SmtpFromName { get; set; } = String.Empty;
 
 		public string SmtpFromEmail { get; set; } = String.Empty;
+
+		public int FileLogRetentionDays { get; set; } = DefaultFileLogRetentionDays;
 
 		public MailMessage BuildDefaultMailMessage()
 		{
@@ -161,6 +170,7 @@ namespace SftpScheduler.BLL.Config
 				this.SmtpEnableSsl = GetSettingValue(allSettings, GlobalUserSettingKey.SmtpEnableSsl, true);
 				this.SmtpFromName = GetSettingValue(allSettings, GlobalUserSettingKey.SmtpFromName, String.Empty);
 				this.SmtpFromEmail = GetSettingValue(allSettings, GlobalUserSettingKey.SmtpFromEmail, String.Empty);
+				this.FileLogRetentionDays = GetSettingValue(allSettings, GlobalUserSettingKey.FileLogRetentionDays, DefaultFileLogRetentionDays);
 			}
 		}
 

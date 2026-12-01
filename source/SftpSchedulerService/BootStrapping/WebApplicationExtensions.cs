@@ -1,4 +1,5 @@
-﻿using SftpScheduler.BLL.Commands.Notification;
+﻿using SftpScheduler.BLL.Commands.Job;
+using SftpScheduler.BLL.Commands.Notification;
 using SftpScheduler.BLL.Config;
 using SftpScheduler.BLL.Data;
 using SftpScheduler.BLL.Identity;
@@ -31,6 +32,16 @@ namespace SftpSchedulerService.BootStrapping
 				IUpsertDigestCommand upsertDigestCommand = scope.ServiceProvider.GetRequiredService<IUpsertDigestCommand>();
 
 				upsertDigestCommand.Execute(settingsProvider.DigestDays, settingsProvider.DigestTime);
+            }
+        }
+
+        public static void InitialiseFileLogCleanupJob(this WebApplication webApplication)
+        {
+            var scopeFactory = webApplication.Services.GetRequiredService<IServiceScopeFactory>();
+            using (var scope = scopeFactory.CreateScope())
+            {
+                IScheduleFileLogCleanupJobCommand scheduleCommand = scope.ServiceProvider.GetRequiredService<IScheduleFileLogCleanupJobCommand>();
+                scheduleCommand.Execute().GetAwaiter().GetResult();
             }
         }
 

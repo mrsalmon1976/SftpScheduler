@@ -24,6 +24,7 @@
             this.settings.certificatePassword = result.data.certificatePassword;
             this.settings.maxConcurrentJobs = result.data.maxConcurrentJobs;
             this.settings.port = result.data.port;
+            this.settings.fileLogRetentionDays = result.data.fileLogRetentionDays;
 
             this.settings.smtpHost = result.data.smtpHost;
             this.settings.smtpPort = result.data.smtpPort;

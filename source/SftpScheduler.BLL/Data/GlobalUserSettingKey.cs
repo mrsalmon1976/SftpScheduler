@@ -20,5 +20,7 @@
 
 		public const string SmtpFromEmail = "Smtp.FromEmail";
 
+		public const string FileLogRetentionDays = "FileLog.RetentionDays";
+
 	}
 }
