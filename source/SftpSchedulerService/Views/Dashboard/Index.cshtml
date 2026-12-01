@@ -8,69 +8,57 @@
     <environment-script src="~/js/pages/dashboard/index.js"></environment-script>
 }
 
-<div id="app-dashboard" class="row" v-cloak>
+<div id="app-dashboard" v-cloak>
 
-    <div class="col-md-3 col-sm-6 col-12">
-        <div class="info-box bg-info">
-            <span class="info-box-icon"><i class="fa fa-right-left"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Jobs</span>
-                <span class="info-box-number">{{ jobTotalCount }}</span>
-                <div class="progress">
-                    <div class="progress-bar" style="width: 100%"></div>
+    <div class="row">
+
+        <div class="col-lg-4 col-md-6 col-12 d-flex">
+            <div class="info-box dashboard-box">
+                <span class="info-box-icon bg-primary"><i class="fas fa-right-left"></i></span>
+                <div class="info-box-content">
+                    <span class="info-box-text">Jobs</span>
+                    <span class="info-box-number">
+                        <i v-if="isLoading" class="fas fa-spinner fa-spin text-muted"></i>
+                        <template v-else>{{ jobTotalCount }}</template>
+                    </span>
+                    <div class="progress invisible"></div>
+                    <span class="progress-description">Configured transfer jobs</span>
                 </div>
             </div>
-
         </div>
 
-    </div>
-
-    @*
-    <div class="col-md-3 col-sm-6 col-12">
-        <div class="info-box bg-success">
-            <span class="info-box-icon"><i class="far fa-thumbs-up"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Likes</span>
-                <span class="info-box-number">41,410</span>
-                <div class="progress">
-                    <div class="progress-bar" style="width: 70%"></div>
+        <div class="col-lg-4 col-md-6 col-12 d-flex">
+            <a href="/reports/failingjobs" class="dashboard-link">
+                <div class="info-box dashboard-box">
+                    <span class="info-box-icon" :class="jobFailingClass"><i class="fas fa-triangle-exclamation"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">Failing jobs</span>
+                        <span class="info-box-number">
+                            <i v-if="isLoading" class="fas fa-spinner fa-spin text-muted"></i>
+                            <template v-else>{{ jobFailingCount }}</template>
+                        </span>
+                        <div class="progress">
+                            <div class="progress-bar" :class="jobFailingClass" :style="{ width: jobFailingPercentage + '%' }"></div>
+                        </div>
+                        <span class="progress-description">{{ jobFailingDescription }}</span>
+                    </div>
                 </div>
-                <span class="progress-description">
-                    70% Increase in 30 Days
-                </span>
-            </div>
-
+            </a>
         </div>
 
-    </div>
-
-    <div class="col-md-3 col-sm-6 col-12">
-        <div class="info-box bg-warning">
-            <span class="info-box-icon"><i class="far fa-calendar-alt"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Events</span>
-                <span class="info-box-number">41,410</span>
-                <div class="progress">
-                    <div class="progress-bar" style="width: 70%"></div>
-                </div>
-                <span class="progress-description">
-                    70% Increase in 30 Days
-                </span>
-            </div>
-
-        </div>
-
-    </div>
-    *@
-
-    <div class="col-md-3 col-sm-6 col-12">
-        <div class="info-box" :class="jobFailingClass">
-            <span class="info-box-icon"><i class="fas fa-triangle-exclamation"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Failing jobs</span>
-                <span class="info-box-number">{{ jobFailingCount }}</span>
-                <div class="progress">
-                    <div class="progress-bar" :style="'width: ' + jobFailingPercentage + '%'"></div>
+        <div class="col-lg-4 col-md-6 col-12 d-flex">
+            <div class="info-box dashboard-box">
+                <span class="info-box-icon" :class="failureRateClass"><i class="fas fa-chart-line"></i></span>
+                <div class="info-box-content">
+                    <span class="info-box-text">Failure rate (last 24 hours)</span>
+                    <span class="info-box-number">
+                        <i v-if="isLoading" class="fas fa-spinner fa-spin text-muted"></i>
+                        <template v-else>{{ failureRateText }}</template>
+                    </span>
+                    <div class="progress">
+                        <div class="progress-bar" :class="failureRateClass" :style="{ width: failureRatePercentage + '%' }"></div>
+                    </div>
+                    <span class="progress-description">{{ failureRateDescription }}</span>
                 </div>
             </div>
         </div>

@@ -15,6 +15,19 @@ namespace SftpScheduler.BLL.Repositories
         }
 
         /// <summary>
+        /// Returns the total number of job logs started on or after the supplied date, and how many of those failed.
+        /// JobLog.StartDate is written by SQLite's DATETIME() so the supplied date should be in UTC.
+        /// </summary>
+        public virtual async Task<JobLogCountsEntity> GetCountsSinceAsync(IDbContext dbContext, DateTime sinceUtc)
+        {
+            string startDate = sinceUtc.ToString("yyyy-MM-dd HH:mm:ss");
+            const string sql = @"SELECT COUNT(Id) AS TotalCount, COALESCE(SUM(CASE WHEN Status = @StatusFailed THEN 1 ELSE 0 END), 0) AS FailedCount
+                FROM JobLog
+                WHERE StartDate >= @StartDate";
+            return await dbContext.QuerySingleAsync<JobLogCountsEntity>(sql, new { StartDate = startDate, StatusFailed = JobStatus.Failed });
+        }
+
+        /// <summary>
         /// Returns the most recent completed (i.e. not in progress) log for each of the supplied jobs. Jobs without a
         /// completed log are not included in the result.
         /// </summary>

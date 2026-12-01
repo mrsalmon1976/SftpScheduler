@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.Core;
@@ -100,7 +101,7 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Update
 
 
         [Test]
-        public void Execute_VersionCheckThrowsException_LogsErrorAndReturns500()
+        public void Execute_VersionCheckThrowsException_LogsWarningAndReturnsNoNewVersion()
         {
             // setup
             ICacheProvider cacheProvider = Substitute.For<ICacheProvider>();
@@ -114,17 +115,20 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Update
 
             // execute
             IUpdateCheckOrchestrator orchestrator = CreateOrchestrator(versionComparisonService, cacheProvider, logger: logger);
-            var result = orchestrator.Execute().Result as ObjectResult;
+            var result = orchestrator.Execute().Result as OkObjectResult;
 
             // assert
             Assert.That(result, Is.Not.Null);
-            Assert.That(result.StatusCode, Is.EqualTo(500));
+            VersionCheckViewModel viewModel = (result.Value as VersionCheckViewModel)!;
+            Assert.That(viewModel, Is.Not.Null);
+            Assert.That(viewModel.IsNewVersionAvailable, Is.False);
+            Assert.That(viewModel.LatestReleaseVersionNumber, Is.Null);
 
-            bool errorWasLogged = logger.ReceivedCalls().Any(call =>
+            bool warningWasLogged = logger.ReceivedCalls().Any(call =>
                 call.GetMethodInfo().Name == nameof(ILogger.Log)
-                && (LogLevel)call.GetArguments()[0]! == LogLevel.Error
+                && (LogLevel)call.GetArguments()[0]! == LogLevel.Warning
                 && call.GetArguments()[3] is InvalidOperationException);
-            Assert.That(errorWasLogged, Is.True);
+            Assert.That(warningWasLogged, Is.True);
         }
 
         [Test]
@@ -170,6 +174,81 @@ namespace SftpSchedulerService.Tests.ViewOrchestrators.Api.Update
             VersionCheckViewModel resultViewModel = result.Value as VersionCheckViewModel;
             Assert.That(resultViewModel, Is.Not.Null);
             Assert.That(resultViewModel.LatestReleaseVersionNumber, Is.Null);
+        }
+
+        [Test]
+        public void Execute_VersionCheckNotCached_CachesForConfiguredInterval()
+        {
+            // setup
+            ICacheProvider cacheProvider = Substitute.For<ICacheProvider>();
+            cacheProvider.Get<VersionCheckViewModel>(CacheKeys.VersionUpdateCheck).Returns((VersionCheckViewModel)null);
+
+            IVersionComparisonService versionComparisonService = Substitute.For<IVersionComparisonService>();
+            versionComparisonService.CheckIfNewVersionAvailable(Arg.Any<string>(), Arg.Any<string>()).Returns(new VersionComparisonResult());
+
+            AppSettings appSettings = Substitute.For<AppSettings>();
+            appSettings.UpdateCheckIntervalInMinutes.Returns(60);
+
+            // execute
+            IUpdateCheckOrchestrator orchestrator = CreateOrchestrator(versionComparisonService, cacheProvider, appSettings);
+            _ = orchestrator.Execute().Result;
+
+            // assert
+            cacheProvider.Received(1).Set(CacheKeys.VersionUpdateCheck, Arg.Any<object>(), TimeSpan.FromMinutes(60));
+        }
+
+        [Test]
+        public void Execute_ConcurrentRequestsNotCached_ChecksGitHubOnce()
+        {
+            // setup - a real memory cache, so requests waiting on the in-flight check see its cached result
+            ICacheProvider cacheProvider = new CacheProvider(new MemoryCache(new MemoryCacheOptions()));
+
+            TaskCompletionSource<VersionComparisonResult> gitHubResponse = new TaskCompletionSource<VersionComparisonResult>();
+            IVersionComparisonService versionComparisonService = Substitute.For<IVersionComparisonService>();
+            versionComparisonService.CheckIfNewVersionAvailable(Arg.Any<string>(), Arg.Any<string>()).Returns(gitHubResponse.Task);
+
+            AppSettings appSettings = Substitute.For<AppSettings>();
+            appSettings.UpdateCheckIntervalInMinutes.Returns(60);
+
+            // execute - start several requests while the GitHub call is still in flight, then let it complete
+            Task<IActionResult>[] requests = Enumerable.Range(0, 5)
+                .Select(_ => Task.Run(() => CreateOrchestrator(versionComparisonService, cacheProvider, appSettings).Execute()))
+                .ToArray();
+            Thread.Sleep(200);
+            gitHubResponse.SetResult(new VersionComparisonResult() { IsNewVersionAvailable = true });
+            IActionResult[] results = Task.WhenAll(requests).Result;
+
+            // assert
+            versionComparisonService.Received(1).CheckIfNewVersionAvailable(Arg.Any<string>(), Arg.Any<string>());
+            foreach (IActionResult result in results)
+            {
+                VersionCheckViewModel viewModel = ((result as OkObjectResult)!.Value as VersionCheckViewModel)!;
+                Assert.That(viewModel.IsNewVersionAvailable, Is.True);
+            }
+        }
+
+        [Test]
+        public void Execute_VersionCheckFailed_SubsequentRequestsUseCacheAndDoNotCheckGitHubAgain()
+        {
+            // setup
+            ICacheProvider cacheProvider = new CacheProvider(new MemoryCache(new MemoryCacheOptions()));
+
+            IVersionComparisonService versionComparisonService = Substitute.For<IVersionComparisonService>();
+            versionComparisonService.CheckIfNewVersionAvailable(Arg.Any<string>(), Arg.Any<string>())
+                .Returns(Task.FromException<VersionComparisonResult>(new HttpRequestException("rate limit exceeded")));
+
+            AppSettings appSettings = Substitute.For<AppSettings>();
+            appSettings.UpdateCheckIntervalInMinutes.Returns(60);
+
+            // execute
+            for (int i = 0; i < 3; i++)
+            {
+                var result = CreateOrchestrator(versionComparisonService, cacheProvider, appSettings).Execute().Result;
+                Assert.That(result, Is.InstanceOf<OkObjectResult>());
+            }
+
+            // assert
+            versionComparisonService.Received(1).CheckIfNewVersionAvailable(Arg.Any<string>(), Arg.Any<string>());
         }
 
         private UpdateCheckOrchestrator CreateOrchestrator(IVersionComparisonService? versionComparisonService = null, ICacheProvider? cacheProvider = null, AppSettings? appSettings = null, ILogger<UpdateCheckOrchestrator>? logger = null)

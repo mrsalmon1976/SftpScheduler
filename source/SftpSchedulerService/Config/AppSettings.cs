@@ -120,11 +120,21 @@ namespace SftpSchedulerService.Config
         }
 
 
+        public const int DefaultUpdateCheckIntervalInMinutes = 60;
+
+        /// <summary>
+        /// How long the result of the GitHub version check is cached for. Falls back to the default when the setting
+        /// is missing or invalid, as a zero interval would hit GitHub on every page load.
+        /// </summary>
         public virtual int UpdateCheckIntervalInMinutes
         {
             get
             {
-                return Convert.ToInt32(_configuration["AppSettings:UpdateCheckIntervalInMinutes"]);
+                if (Int32.TryParse(_configuration["AppSettings:UpdateCheckIntervalInMinutes"], out int minutes) && minutes > 0)
+                {
+                    return minutes;
+                }
+                return DefaultUpdateCheckIntervalInMinutes;
             }
         }
 

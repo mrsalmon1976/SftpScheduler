@@ -112,6 +112,61 @@ namespace SftpScheduler.BLL.Tests.Repositories
 
         #endregion
 
+        #region GetCountsSinceAsync Tests
+
+        [Test]
+        public void GetCountsSinceAsync_Integration_CountsLogsSinceDate()
+        {
+            using (DbIntegrationTestHelper dbIntegrationTestHelper = new DbIntegrationTestHelper())
+            {
+                dbIntegrationTestHelper.CreateDatabase();
+
+                using (IDbContext dbContext = dbIntegrationTestHelper.DbContextFactory.GetDefaultDbContext())
+                {
+                    HostEntity hostEntity = dbIntegrationTestHelper.CreateHostEntity(dbContext);
+                    JobEntity job1 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+                    JobEntity job2 = dbIntegrationTestHelper.CreateJobEntity(dbContext, hostEntity.Id);
+
+                    DateTime since = new DateTime(2026, 6, 15, 10, 0, 0);
+
+                    // in range
+                    CreateJobLogWithStartDate(dbIntegrationTestHelper, dbContext, job1.Id, JobStatus.Success, since);
+                    CreateJobLogWithStartDate(dbIntegrationTestHelper, dbContext, job1.Id, JobStatus.Failed, since.AddHours(1));
+                    CreateJobLogWithStartDate(dbIntegrationTestHelper, dbContext, job2.Id, JobStatus.Failed, since.AddHours(5));
+                    CreateJobLogWithStartDate(dbIntegrationTestHelper, dbContext, job2.Id, JobStatus.InProgress, since.AddHours(6));
+                    // out of range
+                    CreateJobLogWithStartDate(dbIntegrationTestHelper, dbContext, job1.Id, JobStatus.Failed, since.AddSeconds(-1));
+                    CreateJobLogWithStartDate(dbIntegrationTestHelper, dbContext, job2.Id, JobStatus.Success, since.AddDays(-2));
+
+                    JobLogRepository jobLogRepo = new JobLogRepository();
+                    JobLogCountsEntity result = jobLogRepo.GetCountsSinceAsync(dbContext, since).Result;
+
+                    Assert.That(result.TotalCount, Is.EqualTo(4));
+                    Assert.That(result.FailedCount, Is.EqualTo(2));
+                }
+            }
+        }
+
+        [Test]
+        public void GetCountsSinceAsync_Integration_NoLogs_ReturnsZeroes()
+        {
+            using (DbIntegrationTestHelper dbIntegrationTestHelper = new DbIntegrationTestHelper())
+            {
+                dbIntegrationTestHelper.CreateDatabase();
+
+                using (IDbContext dbContext = dbIntegrationTestHelper.DbContextFactory.GetDefaultDbContext())
+                {
+                    JobLogRepository jobLogRepo = new JobLogRepository();
+                    JobLogCountsEntity result = jobLogRepo.GetCountsSinceAsync(dbContext, DateTime.UtcNow.AddHours(-24)).Result;
+
+                    Assert.That(result.TotalCount, Is.EqualTo(0));
+                    Assert.That(result.FailedCount, Is.EqualTo(0));
+                }
+            }
+        }
+
+        #endregion
+
         #region GetLatestCompletedByJobIdsAsync Tests
 
         [Test]
@@ -164,6 +219,16 @@ namespace SftpScheduler.BLL.Tests.Repositories
         }
 
         #endregion
+
+        /// <summary>
+        /// Creates a job log with a start date in the same format SQLite's DATETIME() writes.
+        /// </summary>
+        private void CreateJobLogWithStartDate(DbIntegrationTestHelper dbIntegrationTestHelper, IDbContext dbContext, int jobId, string status, DateTime startDate)
+        {
+            JobLogEntity jobLog = dbIntegrationTestHelper.CreateJobLogEntity(dbContext, jobId, status);
+            const string sql = @"UPDATE JobLog SET StartDate = @StartDate WHERE Id = @Id";
+            dbContext.ExecuteNonQueryAsync(sql, new { StartDate = startDate.ToString("yyyy-MM-dd HH:mm:ss"), jobLog.Id }).GetAwaiter().GetResult();
+        }
 
         private List<JobLogEntity> CreateJobLogs(DbIntegrationTestHelper dbIntegrationTestHelper, IDbContext dbContext, int jobId, int count)
         {

@@ -150,28 +150,32 @@ createApp({
                 url = url + '?forceReload=true'
             }
 
-            let result = await axios.get(url)
-                .catch(err => {
-                    UiHelpers.showErrorToast('Error', '', err.message);
-                    return;
-                });
-
-            this.jobNotifications = this.resetJobNotificationStyles(result.data);
+            try {
+                let result = await axios.get(url);
+                this.jobNotifications = this.resetJobNotificationStyles(result.data || []);
+            }
+            catch (err) {
+                UiHelpers.showErrorToast('Error', '', err.message);
+                this.jobNotifications = [];
+            }
         },
         async loadUpdateCheck() {
-            var url = '/api/update/check';
-            let result = await axios.get(url)
-                .catch(err => {
-                    UiHelpers.showErrorToast('Error', '', 'Unable to load version information: ' + err.message);
-                    return;
-                });
-            this.versionInfo = result.data;
+            // the version check is non-essential (and may fail when GitHub rate limits), so failures are silent
+            try {
+                let result = await axios.get('/api/update/check');
+                this.versionInfo = result.data;
+            }
+            catch (err) {
+                console.log('Unable to load version information: ' + err.message);
+                this.versionInfo = null;
+            }
         },
         async reloadNotifications(forceReload) {
             await this.loadJobNotifications(forceReload);
             await this.loadUpdateCheck();
-            this.showNotifications = (this.jobNotifications.length > 0 || this.versionInfo.isNewVersionAvailable);
-            this.notificationCount = this.jobNotifications.length + (this.versionInfo.isNewVersionAvailable ? 1 : 0);
+            var isNewVersionAvailable = (this.versionInfo != null && this.versionInfo.isNewVersionAvailable === true);
+            this.showNotifications = (this.jobNotifications.length > 0 || isNewVersionAvailable);
+            this.notificationCount = this.jobNotifications.length + (isNewVersionAvailable ? 1 : 0);
         },
         resetJobNotificationStyles(notifications) {
             var badgeClass = '';
